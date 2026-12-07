@@ -1,7 +1,5 @@
 # Configuration Display Example
 
-[简体中文](README.md) | English
-
 A development example for checking how plugin configuration reaches a container and appears on its page.
 
 ## What you can verify

@@ -7,7 +7,7 @@
 ## 目录组织
 
 插件以目录的形式存在，一个目录表示一个独立完整的插件。目录名必须与 `plugin.name` 一致，格式为 `前缀_插件名`。前缀标识发布者，两部分使用小写字母、数字和连字符。
-你也可以通过 Zip 或是 Git 仓库的形式组织多个插件，每个插件占用仓库根目录下的一个一级目录。
+你也可以通过 Zip 或是 Git 仓库的形式组织多个插件，每个插件占用仓库根目录下的一个一级目录。每个插件只提供当前版本，不设版本子目录；升级时更新同一目录的内容和 `plugin.version`。清单顶层的 `version` 表示清单格式版本。
 
 ```text
 plugin-repository/
@@ -70,9 +70,11 @@ root 必须存在且为实际目录，不能通过符号链接跳转；拒绝包
 
 以上是发布者与消费者的协议约定，不表示所有消费端已经实现版本检测和 root 剥离。旧插件消费者仍依赖 `com.dpanel.plugin.source` 与 `com.dpanel.plugin.root` 时，发布者暂时保留与 `store.source/root` 同值的旧 label；这些字段仅用于迁移兼容，待消费端完成切换并验证后移除，不放入 annotation。旧消费者只支持 `root=/` 时，不能宣称其支持其他目录。
 
-## 配置
-
 ## manifest.yaml
+
+`view` 是页面入口列表。每项用 `title` 声明多语言标题、`type` 声明接入方式、`entry` 声明页面地址。只填插件实际提供的页面；只有一个入口时也使用列表。
+
+`form` 是插件的表单字段列表，取代原顶层字段 `config`。字段定义和对应的环境变量名不变。下面的清单示意一个提供概览页和设置页的插件：
 
 ```yaml
 version: "1.0"
@@ -96,12 +98,19 @@ plugin:
   github: https://github.com/rclone/rclone
   document: https://rclone.org/docs/
   bootstrap: compose
-  
-view:
-  type: wujie
-  entry: "http://{{DP_PLUGIN_HOST_IP}}:{{SERVER_PORT}}/"
 
-config:
+view:
+  - title: { zh: 概览, en: Overview }
+    type: wujie
+    entry: "http://{{DP_PLUGIN_HOST_IP}}:{{SERVER_PORT}}/"
+  - title: { zh: 设置, en: Settings }
+    type: wujie
+    entry: "http://{{DP_PLUGIN_HOST_IP}}:{{SERVER_PORT}}/settings"
+
+form:
+  - name: SERVER_PORT
+    type: number
+    default: "18080"
   - name: SYNC_PATH
     label:
       zh: 本地同步目录

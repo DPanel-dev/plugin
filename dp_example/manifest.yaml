@@ -22,10 +22,11 @@ plugin:
   bootstrap: compose
 
 view:
-  type: wujie
-  entry: "http://{{DP_PLUGIN_HOST_IP}}:{{SERVER_PORT}}/"
+  - title: { zh: 配置展示, en: Configuration Display }
+    type: wujie
+    entry: "http://{{DP_PLUGIN_HOST_IP}}:{{SERVER_PORT}}/"
 
-config:
+form:
   - name: SERVER_PORT
     label:
       zh: 示例服务端口

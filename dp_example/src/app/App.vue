@@ -13,7 +13,6 @@ const fields = [
   { key: "DISPLAY_TAGS", label: "标签" },
   { key: "DISPLAY_COLOR", label: "主题颜色" },
   { key: "DISPLAY_NOTE", label: "外观备注" },
-  { key: "CONTACTS", label: "联系人" },
   { key: "SERVER_PORT", label: "示例服务端口" },
 ];
 

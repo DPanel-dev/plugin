@@ -11,7 +11,6 @@ services:
       DISPLAY_TAGS: ${DISPLAY_TAGS:-}
       DISPLAY_COLOR: ${DISPLAY_COLOR:-blue}
       DISPLAY_NOTE: ${DISPLAY_NOTE:-}
-      CONTACTS: "{{.CONTACTS}}"
       SERVER_PORT: ${SERVER_PORT:-18080}
     ports:
       - "${SERVER_PORT:-18080}:${SERVER_PORT:-18080}"

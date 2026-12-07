@@ -4,10 +4,10 @@ A development example for checking how plugin configuration reaches a container 
 
 ## What you can verify
 
-- **Basic input**: text, multiline text, and numbers.
-- **Selection**: a single display mode and multiple tags.
-- **Grouped configuration**: appearance settings and contact groups with adjustable instance counts.
-- **Configuration delivery**: the page requests `/api/test` and displays environment values read when the service starts, including the raw `CONTACTS` string.
+- **Basic input**: the title and theme color use text fields; the port and example number use numeric fields.
+- **Selection**: choose one display mode and one or more tags.
+- **Multiline text**: the message and appearance note are declared as `textarea`. The example service reads them as ordinary environment variables.
+- **Configuration delivery**: the page calls the plugin service’s `/api/test` endpoint to show the environment values read at startup.
 
 ## Usage
 

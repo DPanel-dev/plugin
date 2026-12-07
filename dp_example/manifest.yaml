@@ -83,15 +83,6 @@ form:
         value: testing
       - label: 生产
         value: production
-  - name: APPEARANCE
-    label: 外观设置
-    type: group
-    description: 单实例分组示例
-    multiple: false
-    collapsed: true
-    fields:
-      - DISPLAY_COLOR
-      - DISPLAY_NOTE
   - name: DISPLAY_COLOR
     label: 主题颜色
     type: text
@@ -100,26 +91,3 @@ form:
     label: 外观备注
     type: textarea
     placeholder: 填写外观说明
-  - name: CONTACTS
-    label: 联系人
-    type: group
-    description: 可增减实例的分组示例
-    multiple: true
-    min: 1
-    max: 3
-    default: 1
-    fields:
-      - CONTACT_NAME
-      - CONTACT_ROLE
-  - name: CONTACT_NAME
-    label: 联系人姓名
-    type: text
-    required: true
-  - name: CONTACT_ROLE
-    label: 联系人角色
-    type: select
-    values:
-      - label: 负责人
-        value: owner
-      - label: 协作者
-        value: collaborator

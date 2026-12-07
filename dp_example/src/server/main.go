@@ -26,6 +26,7 @@ func main() {
 		"DISPLAY_MODE":    os.Getenv("DISPLAY_MODE"),
 		"DISPLAY_TAGS":    os.Getenv("DISPLAY_TAGS"),
 		"DISPLAY_COLOR":   os.Getenv("DISPLAY_COLOR"),
+		"START_AT":        os.Getenv("START_AT"),
 		"DISPLAY_NOTE":    os.Getenv("DISPLAY_NOTE"),
 		"SERVER_PORT":     port,
 	}

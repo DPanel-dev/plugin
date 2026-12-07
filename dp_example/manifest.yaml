@@ -7,13 +7,13 @@ plugin:
   title:
     zh: 配置展示示例
     en: Configuration Display Example
-  logo: "file://logo.png"
+  logo: "image://logo.png"
   description:
     zh: 验证插件配置传入容器并在页面展示的开发示例
     en: A development example for checking container configuration and its display on a plugin page
   readme:
-    zh: "file://README.md"
-    en: "file://README_EN.md"
+    zh: "markdown-file://README.md"
+    en: "markdown-file://README_EN.md"
   tags:
     - Tool
   website: https://dpanel.cc/
@@ -32,6 +32,7 @@ form:
       zh: 示例服务端口
       en: Example server port
     type: number
+    span: 12
     description: 示例页面和配置 API 在宿主机上使用的端口
     default: "18080"
     required: true
@@ -40,6 +41,7 @@ form:
       zh: 展示标题
       en: Display title
     type: text
+    span: 12
     description: 显示在插件页面顶部的标题
     placeholder: 请输入标题
     default: "插件配置展示"
@@ -49,6 +51,7 @@ form:
       zh: 展示内容
       en: Display message
     type: textarea
+    span: 24
     description: 支持输入多行内容
     placeholder: "填写要在插件页面展示的内容"
     required: true
@@ -76,6 +79,7 @@ form:
     type: select
     description: 多选下拉框示例
     multiple: "true"
+    span: 24
     values:
       - label: 开发
         value: development
@@ -85,9 +89,14 @@ form:
         value: production
   - name: DISPLAY_COLOR
     label: 主题颜色
-    type: text
-    default: blue
+    type: color
+    default: "#0000ff"
+  - name: START_AT
+    label: 开始时间
+    type: datetime
+    default: "2026-12-07 14:30:00"
   - name: DISPLAY_NOTE
     label: 外观备注
     type: textarea
+    span: 24
     placeholder: 填写外观说明

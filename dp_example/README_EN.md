@@ -4,7 +4,8 @@ A development example for checking how plugin configuration reaches a container 
 
 ## What you can verify
 
-- **Basic input**: the title and theme color use text fields; the port and example number use numeric fields.
+- **Basic input**: the title uses a text field; the port and example number use numeric fields.
+- **Color and time**: the theme color uses `color` and defaults to `#0000ff`; the start time uses `datetime` and defaults to `2026-12-07 14:30:00`.
 - **Selection**: choose one display mode and one or more tags.
 - **Multiline text**: the message and appearance note are declared as `textarea`. The example service reads them as ordinary environment variables.
 - **Configuration delivery**: the page calls the plugin service’s `/api/test` endpoint to show the environment values read at startup.

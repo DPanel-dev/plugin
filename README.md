@@ -24,6 +24,12 @@ plugin-repository/
 每一个插件中必须包含 `manifest.yaml` 和 `docker-compose.yaml` 两个文件。其中 `manifest.yaml` 是基本的插件的配置描述文件，`docker-compose.yaml` 则是最终插件运行的容器启动编排文件。
 插件中可以根据自己的需求决定是否提供前端文件以及后端源码。前端文件可以通过 `manifest.yaml` 配置在系统中通过微前端展现出来，后端由需要自行完善 `Dockerfile` 在 `docker-compose.yaml` 中编译生成镜像。
 
+## 发布插件源镜像
+
+在仓库根目录执行 `make build`，会将当前工作区打包并发布为 `beta-YYYYMMDDHHMMSS`（UTC），不需要提交或打 Git tag。指定版本用 `make build VERSION=v1.0.0`；GitHub 收到 `v*` tag 时也调用这一入口。两种方式都会更新 Docker Hub 和阿里云的 `dpanel/plugin:latest`，面板无需切换镜像地址。
+
+本地先用 `docker login` 登录 Docker Hub，再用 `docker login registry.cn-hangzhou.aliyuncs.com` 登录阿里云，两边均需推送权限。构建直接使用当前目录（CI 使用 checkout 的目录），按 `.dockerignore` 排除文件；其他未提交文件也会发布，注意不要放入私密配置。本地构建生成独立的 `release`，不冒用 Git 提交号；CI 构建保留 checkout 的提交号和 `sha-<提交号>` 镜像标签。
+
 ## 镜像元数据协议
 
 主程序、应用商店源和插件源共用 `com.dpanel.*` 字段命名。Annotation 只包含展示和检测更新所需的版本信息；镜像 config 的 label 保存这些字段的同名同值副本及完整元数据。不另设 `namespace` 字段，也不使用 `org.opencontainers.*` 作为本协议字段。
@@ -74,7 +80,11 @@ root 必须存在且为实际目录，不能通过符号链接跳转；拒绝包
 
 `view` 是页面入口列表。每项用 `title` 声明多语言标题、`type` 声明接入方式、`entry` 声明页面地址。只填插件实际提供的页面；只有一个入口时也使用列表。
 
-`form` 是插件的表单字段列表，取代原顶层字段 `config`。字段定义和对应的环境变量名不变。下面的清单示意一个提供概览页和设置页的插件：
+`form` 是插件的表单字段列表，取代原顶层字段 `config`。字段定义和对应的环境变量名不变。
+
+每个表单项可用 `span` 指定它在安装表单中占几格。一行共 24 格，`span` 取 1–24 的整数，省略时默认为 `12`（半行）。相邻两项各占 12 格时并排显示；`span: 24` 则独占一行。
+
+下面的清单示意一个提供概览页和设置页的插件：
 
 ```yaml
 version: "1.0"
@@ -85,13 +95,13 @@ plugin:
   title:
     zh: Rclone 同步
     en: Rclone Sync
-  logo: "file://logo.png"
+  logo: "image://logo.png"
   description:
     zh: 管理文件同步与远程存储
     en: Manage file synchronization and remote storage
   readme:
-    zh: "file://README.md"
-    en: "file://docs/guide.md"
+    zh: "markdown-file://README.md"
+    en: "markdown-file://docs/guide.md"
   tags:
     - Tool
   website: https://rclone.org/
@@ -116,6 +126,7 @@ form:
       zh: 本地同步目录
       en: Local directory
     type: text
+    span: 24
     required: true
 ```
 
@@ -136,24 +147,22 @@ form:
 
 ### 插件展示资料
 
-图标、卡片简介和详细说明只从 `manifest.yaml` 的 `plugin` 节点读取。字段决定怎么展示，前缀只在该字段允许引用资源时生效。普通文字直接写，不加 `text://`。
+图标、卡片简介和详细说明只从 `manifest.yaml` 的 `plugin` 节点读取。未声明就不展示，不扫描 `logo.png` 或 `README*.md`，也不在引用无效时改找其他文件。
 
 | 字段 | 用途 | 写法 |
 | --- | --- | --- |
-| `logo` | 插件图标 | `file://` 引用插件内图片，`https://` 引用远程图片，或 `base64://` 内嵌 PNG 图片 |
-| `description` | 卡片简介 | 按语言填写纯文本；不解析 Markdown，也不把值当作资源地址 |
-| `readme` | 详细说明 | 按语言填写 Markdown 正文，或用 `file://`、`https://` 引用 Markdown 文件 |
+| `logo` | 插件图标 | 插件内的 PNG 用 `image://logo.png`；远程图片用 HTTP 或 HTTPS 地址（建议 HTTPS）；内嵌 PNG 用 `data:image/png;base64,` 后接图片的 Base64 编码 |
+| `description` | 卡片简介 | 按语言直接写纯文本，不加前缀，不解析 Markdown 或资源地址 |
+| `readme` | 详细说明 | 按语言声明。插件内的文件用 `markdown-file://docs/guide.md`；直接写正文用 `markdown://` 后接 Markdown 文本；远程 Markdown 文件用 HTTPS 地址 |
 
-- `file://` 后面是相对 `manifest.yaml` 所在目录的路径。例如 `file://docs/guide.md` 指向插件目录里的 `docs/guide.md`。不接受绝对路径，也不允许通过 `..` 或符号链接越出插件目录。本地说明须为 UTF-8 编码的 `.md` 普通文件，不接受文件符号链接，单文件不超过 1 MiB。
-- `https://` 后面是远程资源地址。`logo` 按图片展示，`readme` 按 Markdown 展示。远程说明在打开详情时加载；加载失败时提示错误，不影响插件列表。
-- `base64://` 只用于 `logo`，格式为 `base64://<PNG 的 Base64 编码>`。解码后必须是 PNG，不嵌套 `data:image/png;base64,`，不读文件，也不发起网络请求。
+`image://` 和 `markdown-file://` 后的路径都相对于 `manifest.yaml` 所在目录。使用 `/` 分隔目录，不写绝对路径、`..` 或符号链接。本地资源须为普通文件；本地说明须为 UTF-8 编码的 `.md` 文件，单文件不超过 1 MiB。源同步成功表示清单已进入索引，不代表每个资源都已读取并验证；源同步失败时保留上次成功的索引。
 
-未声明就不展示，不扫描 `logo.png` 或 `README*.md`。已声明的资源找不到或内容无效时报告错误，不改用其他文件。插件源同步失败时，保留上次成功的索引。
+`description` 和 `readme` 的语言由清单键决定，而不是文件名。例如 `readme.en: "markdown-file://docs/guide.md"` 声明的是英文说明。面板应按当前语言展示；对应语言未声明时，不用其他语言补齐。
 
-`description` 和 `readme` 的语言由清单里的键决定：`readme.en` 可以指向 `docs/guide.md`，文件名不决定语言。当前语言未配置简介时，不展示简介。各语言的说明独立编写，正文不放语言切换链接。插件同步后，面板按当前语言选择 `plugin.readme` 中对应的说明；没有对应语言就不展示，不用其他语言补齐。
-
-展示 Markdown 时须清理不安全的 HTML。正文中的相对图片和附件链接不会自动映射到插件目录；需要展示时使用可访问的完整 URL。
+远程说明应在打开详情时加载，失败时提示错误，不影响列表。展示 Markdown 时须清理不安全的 HTML；正文中的相对图片和附件链接不会自动映射到插件目录，需要时请使用可访问的完整 URL。
 
 ### 接入状态
 
-以上是目标协议。截至 2026-12-07，本地服务端工作树已读取多语言简介，但仍按固定文件名查找图标和说明，尚未解析显式的 `plugin.logo` 和 `plugin.readme`。示例清单声明了这些字段，不代表面板已支持或已完成联调。
+截至 2026-12-07，本地服务端已按清单读取展示资料。列表返回纯文本简介和已声明的说明语言（`readmeLangList`），不返回说明正文。普通图标返回地址，内嵌图标用 `logoResource` 标记；面板可通过资源接口按需读取内嵌图标或指定语言的说明。本地说明和直接填写的说明返回正文，远程说明返回 URL。
+
+本地前端详情页仍从列表读取旧的 `contents` / `content` 字段，尚未接入按需读取，也未完成浏览器联调。`tags`、`website`、`github` 和 `document` 可以在清单中声明，但当前插件索引尚未读取它们。

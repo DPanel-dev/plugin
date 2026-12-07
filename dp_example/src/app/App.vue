@@ -12,6 +12,7 @@ const fields = [
   { key: "DISPLAY_MODE", label: "显示模式" },
   { key: "DISPLAY_TAGS", label: "标签" },
   { key: "DISPLAY_COLOR", label: "主题颜色" },
+  { key: "START_AT", label: "开始时间" },
   { key: "DISPLAY_NOTE", label: "外观备注" },
   { key: "SERVER_PORT", label: "示例服务端口" },
 ];

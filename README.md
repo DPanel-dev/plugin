@@ -83,6 +83,14 @@ plugin:
   title:
     zh: Rclone 同步
     en: Rclone Sync
+  description:
+    zh: 管理文件同步与远程存储
+    en: Manage file synchronization and remote storage
+  tags:
+    - Tool
+  website: https://rclone.org/
+  github: https://github.com/rclone/rclone
+  document: https://rclone.org/docs/
   bootstrap: compose
   
 view:
@@ -98,35 +106,44 @@ config:
     required: true
 ```
 
-### 插件描述
+### 基础信息
 
-`plugin.description` 按语言填写 Markdown 正文，使用 YAML 的 `|` 保留换行：
+以下字段放在 `plugin` 下。简介、标签和链接的含义与 [1Panel 应用清单](https://github.com/1Panel-dev/appstore/blob/dev/apps/redis/data.yml)中的 `additionalProperties` 对齐，插件仍使用自己的 `manifest.yaml` 层级。
 
-```yaml
-plugin:
-  description:
-    zh: |
-      ## 插件用途
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| `title` | 语言到字符串的映射 | 插件显示名称，例如 `zh`、`en` |
+| `defaultLang` | 字符串 | 默认语言；用于默认标题、简介及无语言后缀 README 的语言归属，省略时为 `zh` |
+| `description` | 语言到字符串的映射 | 纯文本简介，不解析 Markdown，也不作为文件路径 |
+| `tags` | 字符串列表 | 分类标签，例如 `Tool`；保留标签原值 |
+| `website` | 字符串 | 插件或对应工具的官网 |
+| `github` | 字符串 | 插件或对应工具的 GitHub 仓库地址 |
+| `document` | 字符串 | 使用文档地址 |
 
-      - **功能**：说明插件提供的能力。
-      - **使用方式**：说明运行前的配置和使用步骤。
+`description`、`tags` 和三个链接字段均可省略；省略表示未提供，不从其他字段猜测或补造。链接使用完整的 HTTP 或 HTTPS URL。简介的每个语言值直接填写普通字符串，详细用法放在 README 中。同一语言可以同时有简介和 README，两者用途不同。
+
+### README 详细说明
+
+说明文件与 `manifest.yaml` 位于同一目录，使用 Markdown。按文件名识别语言，不再通过 `descriptionFile` 引用任意文件：
+
+```text
+dp_example/
+├── manifest.yaml          # plugin.defaultLang: zh
+├── docker-compose.yaml
+├── README.md              # 归属 zh
+└── README_EN.md           # 明确归属 en
 ```
 
-也可以使用 `plugin.descriptionFile` 按语言引用 Markdown 文件。路径相对于该插件的 `manifest.yaml` 所在目录：
+- `README_ZH.md`、`README_EN.md` 等带语言后缀的文件直接归属对应语言，不受 `defaultLang` 影响。
+- `README.md` 没有语言后缀，才使用 `defaultLang` 确定归属。例如 `defaultLang: en` 时，它是英文说明。
+- 同一语言同时有带后缀文件和 `README.md` 时，优先使用带后缀文件。例如 `defaultLang: zh` 且存在 `README_ZH.md` 时，中文使用 `README_ZH.md`。
+- 文件名匹配不区分大小写，因此 `README_zh.md`、`readme_zh.md` 和 `README_ZH.md` 含义相同；同一目录不得同时提供仅大小写不同的同名文件，以免不同文件系统读取结果不一致。
+- 语言后缀使用与 `title`、`description` 一致的语言键，例如 `zh`、`en`。没有对应语言文件时，显示默认语言的说明；默认语言也没有说明时，不显示详细说明，不任选其他语言。
 
-```yaml
-plugin:
-  descriptionFile:
-    zh: README.md
-  description:
-    en: |
-      ## About this plugin
+README 文件可省略。提供时须为插件目录内的 UTF-8 `.md` 普通文件，单文件大小不超过 1 MiB，不接受文件符号链接。无效文件须报错，不能当作未提供；源同步失败保留上次成功的索引。文件随插件源一起交付，修改说明或基础信息后需重新同步插件源。
 
-      Describe its features and usage here.
-```
+展示沿用应用商店的分工：简介作为普通文本，README 作为 Markdown 详细说明并清理不安全 HTML。文件中的相对图片和附件链接不会自动映射到插件目录，需使用可访问的完整 URL。
 
-两个字段都可省略，也可以分别为不同语言使用正文和文件；同一语言不能同时出现在两个字段中。字段值中的普通字符串不会自动被识别为文件路径。
+### 接入状态
 
-引用的文件须为插件目录内的 UTF-8 `.md` 普通文件，大小不超过 1 MiB；不支持远程 URL、绝对路径、越界路径或文件符号链接。文件须随插件仓库一起交付。引用缺失、无效或同一语言重复定义会使本次来源同步失败，保留之前成功同步的索引。
-
-描述在来源同步时读取并保存，修改后需要重新同步插件源。详情页按当前界面语言显示，未提供对应语言时回退到 `plugin.defaultLang` 的描述；两者均未提供时不显示描述。两种来源均按 Markdown 渲染并清理不安全 HTML。文件中的相对图片和附件链接不会自动映射到插件目录，需使用可访问的完整 URL。
+以上是插件源生产者与消费者的约定。截至 2026-11-06，本地服务端插件解析仅使用 `defaultLang` 选择标题，尚未实现省略时的 `zh` 默认值，也未接入简介、README 和这些基础链接；公共商店响应尚无 `github`、`document` 字段。示例声明这些信息不代表当前面板已经能够展示，需由服务端和前端完成接入后验证。

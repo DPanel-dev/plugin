@@ -7,9 +7,13 @@ plugin:
   title:
     zh: 配置展示示例
     en: Configuration Display Example
+  logo: "file://logo.png"
   description:
     zh: 验证插件配置传入容器并在页面展示的开发示例
     en: A development example for checking container configuration and its display on a plugin page
+  readme:
+    zh: "file://README.md"
+    en: "file://README_EN.md"
   tags:
     - Tool
   website: https://dpanel.cc/

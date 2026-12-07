@@ -83,9 +83,13 @@ plugin:
   title:
     zh: Rclone 同步
     en: Rclone Sync
+  logo: "file://logo.png"
   description:
     zh: 管理文件同步与远程存储
     en: Manage file synchronization and remote storage
+  readme:
+    zh: "file://README.md"
+    en: "file://docs/guide.md"
   tags:
     - Tool
   website: https://rclone.org/
@@ -113,37 +117,32 @@ config:
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
 | `title` | 语言到字符串的映射 | 插件显示名称，例如 `zh`、`en` |
-| `defaultLang` | 字符串 | 默认语言；用于默认标题、简介及无语言后缀 README 的语言归属，省略时为 `zh` |
-| `description` | 语言到字符串的映射 | 纯文本简介，不解析 Markdown，也不作为文件路径 |
+| `defaultLang` | 字符串 | 默认语言，省略时为 `zh`；不用于推断资源文件的语言 |
 | `tags` | 字符串列表 | 分类标签，例如 `Tool`；保留标签原值 |
 | `website` | 字符串 | 插件或对应工具的官网 |
 | `github` | 字符串 | 插件或对应工具的 GitHub 仓库地址 |
 | `document` | 字符串 | 使用文档地址 |
 
-`description`、`tags` 和三个链接字段均可省略；省略表示未提供，不从其他字段猜测或补造。链接使用完整的 HTTP 或 HTTPS URL。简介的每个语言值直接填写普通字符串，详细用法放在 README 中。同一语言可以同时有简介和 README，两者用途不同。
+`tags` 和三个链接字段均可省略；省略表示未提供。链接使用完整的 HTTP 或 HTTPS URL。
 
-### README 详细说明
+### 插件展示资料
 
-说明文件与 `manifest.yaml` 位于同一目录，使用 Markdown。按文件名识别语言，不再通过 `descriptionFile` 引用任意文件：
+图标、卡片简介和详细说明只从 `manifest.yaml` 的 `plugin` 节点读取。字段决定怎么展示，前缀只在该字段允许引用资源时生效。普通文字直接写，不加 `text://`。
 
-```text
-dp_example/
-├── manifest.yaml          # plugin.defaultLang: zh
-├── docker-compose.yaml
-├── README.md              # 归属 zh
-└── README_EN.md           # 明确归属 en
-```
+| 字段 | 用途 | 写法 |
+| --- | --- | --- |
+| `logo` | 插件图标 | `file://` 引用插件内图片，`https://` 引用远程图片，或 `base64://` 内嵌 PNG 图片 |
+| `description` | 卡片简介 | 按语言填写纯文本；不解析 Markdown，也不把值当作资源地址 |
+| `readme` | 详细说明 | 按语言填写 Markdown 正文，或用 `file://`、`https://` 引用 Markdown 文件 |
 
-- `README_ZH.md`、`README_EN.md` 等带语言后缀的文件直接归属对应语言，不受 `defaultLang` 影响。
-- `README.md` 没有语言后缀，才使用 `defaultLang` 确定归属。例如 `defaultLang: en` 时，它是英文说明。
-- 同一语言同时有带后缀文件和 `README.md` 时，优先使用带后缀文件。例如 `defaultLang: zh` 且存在 `README_ZH.md` 时，中文使用 `README_ZH.md`。
-- 文件名匹配不区分大小写，因此 `README_zh.md`、`readme_zh.md` 和 `README_ZH.md` 含义相同；同一目录不得同时提供仅大小写不同的同名文件，以免不同文件系统读取结果不一致。
-- 语言后缀使用与 `title`、`description` 一致的语言键，例如 `zh`、`en`。没有对应语言文件时，显示默认语言的说明；默认语言也没有说明时，不显示详细说明，不任选其他语言。
+- `file://` 后面是相对 `manifest.yaml` 所在目录的路径。例如 `file://docs/guide.md` 指向插件目录里的 `docs/guide.md`。不接受绝对路径，也不允许通过 `..` 或符号链接越出插件目录。本地说明须为 UTF-8 编码的 `.md` 普通文件，不接受文件符号链接，单文件不超过 1 MiB。
+- `https://` 后面是远程资源地址。`logo` 按图片展示，`readme` 按 Markdown 展示。远程说明在打开详情时加载；加载失败时提示错误，不影响插件列表。
+- `base64://` 只用于 `logo`，格式为 `base64://<PNG 的 Base64 编码>`。解码后必须是 PNG，不嵌套 `data:image/png;base64,`，不读文件，也不发起网络请求。
 
-README 文件可省略。提供时须为插件目录内的 UTF-8 `.md` 普通文件，单文件大小不超过 1 MiB，不接受文件符号链接。无效文件须报错，不能当作未提供；源同步失败保留上次成功的索引。文件随插件源一起交付，修改说明或基础信息后需重新同步插件源。
+未声明就不展示，不扫描 `logo.png` 或 `README*.md`。`description` 和 `readme` 的语言由清单里的键决定：`readme.en` 可以指向 `docs/guide.md`，文件名不决定语言。当前语言未配置就不展示对应内容，不用另一种语言补齐。已声明的资源找不到或内容无效时报告错误，不改用其他文件。插件源同步失败时，保留上次成功的索引。
 
-展示沿用应用商店的分工：简介作为普通文本，README 作为 Markdown 详细说明并清理不安全 HTML。文件中的相对图片和附件链接不会自动映射到插件目录，需使用可访问的完整 URL。
+展示 Markdown 时须清理不安全的 HTML。正文中的相对图片和附件链接不会自动映射到插件目录；需要展示时使用可访问的完整 URL。
 
 ### 接入状态
 
-以上是插件源生产者与消费者的约定。截至 2026-11-06，本地服务端插件解析仅使用 `defaultLang` 选择标题，尚未实现省略时的 `zh` 默认值，也未接入简介、README 和这些基础链接；公共商店响应尚无 `github`、`document` 字段。示例声明这些信息不代表当前面板已经能够展示，需由服务端和前端完成接入后验证。
+以上是目标协议。截至 2026-12-07，本地服务端工作树已读取多语言简介，但仍按固定文件名查找图标和说明，尚未解析显式的 `plugin.logo` 和 `plugin.readme`。示例清单声明了这些字段，不代表面板已支持或已完成联调。

@@ -2,7 +2,7 @@ version: "1.0"
 
 plugin:
   name: dp_example
-  version: "1.0.0"
+  version: "1.0.2"
   defaultLang: zh
   title:
     zh: 配置展示示例
@@ -23,6 +23,15 @@ plugin:
 
 view:
   - title: { zh: 配置展示, en: Configuration Display }
+    type: wujie
+    entry: "http://{{DP_PLUGIN_HOST_IP}}:{{SERVER_PORT}}/"
+  - title: { zh: 测试 1, en: test1 }
+    type: wujie
+    entry: "http://{{DP_PLUGIN_HOST_IP}}:{{SERVER_PORT}}/"
+  - title: { zh: 测试 2, en: test2 }
+    type: wujie
+    entry: "http://{{DP_PLUGIN_HOST_IP}}:{{SERVER_PORT}}/"
+  - title: { zh: 测试 3, en: test3 }
     type: wujie
     entry: "http://{{DP_PLUGIN_HOST_IP}}:{{SERVER_PORT}}/"
 
@@ -60,6 +69,12 @@ form:
       zh: 示例数字
       en: Example number
     type: number
+    default: "1"
+  - name: DISPLAY_PASSWORD
+    label:
+      zh: 示例密码
+      en: Example password
+    type: password
     default: "1"
   - name: DISPLAY_MODE
     label:

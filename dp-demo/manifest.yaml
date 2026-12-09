@@ -1,7 +1,7 @@
 version: "1.0"
 
 plugin:
-  name: dp_example
+  name: dp-demo
   version: "1.0.2"
   defaultLang: zh
   title:

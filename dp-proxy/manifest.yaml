@@ -1,0 +1,26 @@
+version: "1.0"
+plugin:
+  name: dp-proxy
+  version: "1.0.1"
+  defaultLang: zh
+  title: { zh: 容器反向代理, en: Container Reverse Proxy }
+  description:
+    zh: 为容器生成按域名转发的 Caddy 配置预览，尚不应用规则。
+    en: Preview a domain-based Caddy route to a container without applying it.
+  logo: "image://logo.png"
+  readme: { zh: "markdown-file://README.md" }
+  bootstrap: compose
+  package:
+    prebuild: true
+    ignore:
+      - src/
+view:
+  - title: { zh: 管理, en: Manage }
+    type: wujie
+    entry: "http://{{DP_PLUGIN_HOST_IP}}:{{PROXY_UI_PORT}}/"
+form:
+  - name: PROXY_UI_PORT
+    label: { zh: 配置页面端口, en: Configuration page port }
+    type: number
+    default: "18081"
+    required: true

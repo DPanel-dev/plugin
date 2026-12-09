@@ -2,3 +2,7 @@ dp_example/src/app/dist/
 dp_example/src/app/node_modules/
 .DS_Store
 **/.DS_Store
+
+/dp-proxy/src/node_modules/
+/dp-proxy/src/site/app.js
+/store.zip

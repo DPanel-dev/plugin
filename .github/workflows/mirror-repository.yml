@@ -6,13 +6,19 @@ on:
       - 'v*'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   mirror:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Ensure registry inspection tool is available
+        run: command -v skopeo || (sudo apt-get update && sudo apt-get install -y skopeo)
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -29,5 +35,25 @@ jobs:
           ALIYUN_PASSWORD: ${{ secrets.ALIYUN_PASSWORD }}
         run: printf '%s' "$ALIYUN_PASSWORD" | docker login registry.cn-hangzhou.aliyuncs.com --username "$ALIYUN_USERNAME" --password-stdin
 
-      - name: Publish plugin repository image
+      - name: Publish runtime and store images
+        env:
+          STORE_METADATA_FILE: ${{ runner.temp }}/store-image.json
         run: make build VERSION="$GITHUB_REF_NAME"
+
+      - name: Export store.zip from the published image
+        run: |
+          digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$RUNNER_TEMP/store-image.json")
+          tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+          printf 'FROM docker.io/dpanel/plugin@%s\n' "$digest" | docker buildx build --platform linux/amd64 --output "type=local,dest=$tmp/store" -
+          (cd "$tmp/store" && zip -q -X -y -r "$tmp/store.zip" .)
+          mv "$tmp/store.zip" store.zip
+
+      - name: Publish store.zip as a Release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null; then
+            gh release upload "$GITHUB_REF_NAME" store.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" store.zip --verify-tag --generate-notes
+          fi

@@ -1,0 +1,13 @@
+{
+  "name": "dp-proxy-ui",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "esbuild main.jsx --bundle --minify --define:process.env.NODE_ENV=\\\"production\\\" --outfile=site/app.js --legal-comments=eof"
+  },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": { "esbuild": "0.25.12" }
+}

@@ -2,33 +2,21 @@
 
 插件是 DPanel 的功能扩展方式。它在系统中主要有两个作用：一是承载并非所有用户都需要的功能，让主程序保持精简；二是接入第三方应用，为其提供适合的可视化配置界面。
 
-本规范约定了插件如何安装和运行、如何收集配置、如何接入页面，以及如何在权限范围内调用 DPanel API。你可以结合示例 `dp_example` 插件更好的了解插件的定义及使用。
+本文说明如何组织、配置和交付插件。完整示例见 `dp-demo` 的 [插件清单](dp-demo/manifest.yaml) 和 [Compose 编排](dp-demo/docker-compose.yaml)。
 
 ## 目录组织
 
-插件以目录的形式存在，一个目录表示一个独立完整的插件。目录名必须与 `plugin.name` 一致，格式为 `前缀_插件名`。前缀标识发布者，两部分使用小写字母、数字和连字符。
-你也可以通过 Zip 或是 Git 仓库的形式组织多个插件，每个插件占用仓库根目录下的一个一级目录。每个插件只提供当前版本，不设版本子目录；升级时更新同一目录的内容和 `plugin.version`。清单顶层的 `version` 表示清单格式版本。
+每个插件占仓库或商店 ZIP 根目录下的一个一级目录。目录名必须与 `plugin.name` 完全一致，格式为 `前缀-插件名` 或 `前缀_插件名`。前缀标识发布者，两部分使用小写字母、数字和连字符。每个目录只保存当前版本，升级时更新原目录，不建版本子目录。
 
-```text
-plugin-repository/
-├── dp_rclone/
-│   ├── manifest.yaml
-│   └── docker-compose.yaml
-└── dp_example/
-    ├── manifest.yaml
-    ├── docker-compose.yaml
-    ├── asset/
-    └── server/
-```
+每个插件都必须提供 `manifest.yaml` 和 `docker-compose.yaml`。清单描述插件身份、表单和页面入口；Compose 描述运行哪些服务、如何取得或构建镜像。`src/` 不是必需目录。有页面的插件自行构建并提供可访问的页面地址，在清单的 `view` 中声明入口。
 
-每一个插件中必须包含 `manifest.yaml` 和 `docker-compose.yaml` 两个文件。其中 `manifest.yaml` 是基本的插件的配置描述文件，`docker-compose.yaml` 则是最终插件运行的容器启动编排文件。
-插件中可以根据自己的需求决定是否提供前端文件以及后端源码。前端文件可以通过 `manifest.yaml` 配置在系统中通过微前端展现出来，后端由需要自行完善 `Dockerfile` 在 `docker-compose.yaml` 中编译生成镜像。
+## 打包与发布插件源
 
-## 发布插件源镜像
-
-在仓库根目录执行 `make build`，会将当前工作区打包并发布为 `beta-YYYYMMDDHHMMSS`（UTC），不需要提交或打 Git tag。指定版本用 `make build VERSION=v1.0.0`；GitHub 收到 `v*` tag 时也调用这一入口。两种方式都会更新 Docker Hub 和阿里云的 `dpanel/plugin:latest`，面板无需切换镜像地址。
-
-本地先用 `docker login` 登录 Docker Hub，再用 `docker login registry.cn-hangzhou.aliyuncs.com` 登录阿里云，两边均需推送权限。构建直接使用当前目录（CI 使用 checkout 的目录），按 `.dockerignore` 排除文件；其他未提交文件也会发布，注意不要放入私密配置。本地构建生成独立的 `release`，不冒用 Git 提交号；CI 构建保留 checkout 的提交号和 `sha-<提交号>` 镜像标签。
+- **发布调试商店**：`make build` 将所有一级插件目录（含清单、Compose 和源码）直接打包并推送到 Docker Hub 的 `dpanel/plugin:beta`。它不查插件版本、不预编译、不应用 `plugin.package.ignore`、不生成 ZIP，也不改 `:latest` 或插件运行镜像。仅跳过 `.git`、`.DS_Store`、`node_modules` 等本机杂项；未提交文件也可能被发布，推送前请检查。debug 安装端应同步这个商店并允许 Compose 在本地构建。
+- **正式发布**：本地和 Actions 都执行 `make build VERSION=v1.2.3`，直接构建当前目录。本地不需要 Git 仓库或提交；未提交、未跟踪且不在打包排除规则中的插件文件也会发布，请先检查。Actions 先 checkout 发布标签，再运行同一命令。构建按需通过插件 Compose 发布 amd64/arm64 运行镜像，然后将正式商店镜像推到 Docker Hub 和阿里云（版本标签和 `latest`）。Makefile 不生成或上传 ZIP。
+- **发布溯源**：正式构建只使用调用环境提供的 `GITHUB_SHA` 记录源码提交，不用它选择文件。Actions 提供该值时写入 `store.commit`、用它作为 `release` 并发布 `sha-<commit>` 标签；未提供时使用 `worktree-<UUID>` 标识本次构建，不写 `store.commit`，不发布 SHA 标签。
+- **构建环境**：使用当前 Docker context、Buildx builder 和登录凭据。需要 Docker Buildx、Mike Farah yq v4、rsync；生成工作区构建标识时使用 uuidgen；正式版还需要 Compose、skopeo、jq、双架构构建能力和两个仓库的推送权限。Makefile 不安装工具或登录仓库。
+- **ZIP 回退源**：推送 `v*` 标签后，Actions 运行同一正式构建命令，再按本次推送返回的 digest 导出商店文件系统，压成 `store.zip` 上传到 GitHub Release。ZIP 根目录与镜像内容一致，不是 `docker save` 或 GitHub 源码归档。固定回退地址是 `https://github.com/DPanel-dev/plugin/releases/latest/download/store.zip`。本地如需手动发布 ZIP，可设置 `STORE_METADATA_FILE` 保存 Buildx 结果，按其中的 `containerimage.digest` 使用与 workflow 相同的导出步骤。
 
 ## 镜像元数据协议
 
@@ -41,7 +29,8 @@ plugin-repository/
 | `com.dpanel.image.createdAt` | 不写入 | 必填 | 本次镜像打包时间，使用 UTC RFC 3339，例如 `2026-11-06T08:30:00Z` |
 | `com.dpanel.store.root` | 不写入 | 商店源必填 | 镜像内的文件提取目录，解压时剥离此前缀 |
 | `com.dpanel.store.source` | 不写入 | 商店源必填 | 内容来源仓库地址，不包含凭据、分支片段、末尾斜线或 `.git` 后缀 |
-| `com.dpanel.store.commit` | 不写入 | Git 商店源必填 | 实际打包的完整 commit ID，不使用短 commit 或打包工具仓库的 commit |
+| `com.dpanel.plugin.<插件名>.version` | 不写入 | 插件商店镜像 | 对应清单的 `plugin.version`；正式发布比较上一版商店的该字段，决定是否重建插件运行镜像 |
+| `com.dpanel.store.commit` | 不写入 | Git 快照必填，工作区构建不写入 | 实际打包的完整 commit ID，不使用短 commit 或打包工具仓库的 commit |
 
 插件源属于商店源，使用相同的 `store.*` 字段；主程序镜像不要求填写商店字段。版本描述整个发布包，不取其中某个应用或插件的版本，也不把构建工具或管理面板自身的版本当作所构建内容的版本。
 
@@ -78,57 +67,33 @@ root 必须存在且为实际目录，不能通过符号链接跳转；拒绝包
 
 ## manifest.yaml
 
+### 选择运行镜像的交付方式
+
+- **安装时构建**：在 Compose 中声明 `build`，商店包须保留该服务的 Dockerfile 和构建所需文件。
+- **发布时预构建**：在清单中设置 `plugin.package.prebuild: true`，在 Compose 的 `services.server` 下用 `build` 声明构建配置，用 `image` 指定运行镜像。安装时直接使用该镜像，无需构建源码。
+
+是否预构建镜像与哪些目录进入商店包分别控制：
+
+| 字段 | 默认值 | 作用 |
+| --- | --- | --- |
+| `plugin.package.prebuild` | `false` | `true` 表示正式发布时按 Compose 的 `server` 服务检查并按需发布运行镜像。不会自动从商店包排除 `build.context`。 |
+| `plugin.package.ignore` | `[]` | 从正式商店镜像中排除指定目录；回退 ZIP 从该镜像导出。路径相对于插件目录；不影响运行镜像构建，不改写 Compose，也不影响 Git 源。不要排除安装时需要的挂载文件或构建目录。 |
+
+**安装端支持：**当前发布流程已读取 `prebuild`，面板安装流程尚未根据它切换启动方式。手动安装或更新预构建插件时，在插件目录执行 `docker compose pull server` 拉取运行镜像，再执行 `docker compose up -d --no-build` 启动服务。
+
+### 版本与重建
+
+清单顶层 `version: "1.0"` 是格式版本；`plugin.version` 是插件版本，新插件从 `"1.0.0"` 开始。对预构建插件，只要改动会改变运行镜像内容（例如修改打进镜像的页面或升级基础镜像），就必须递增 `plugin.version`。只改商店展示用的 README 不需要重建运行镜像。
+
+发布端只读取一次 Docker Hub 正式商店 `dpanel/plugin:latest` 的 config labels，不查询各运行镜像的版本。对 `prebuild: true` 的插件，`com.dpanel.plugin.<插件名>.version` 与清单版本相同就跳过；不同、字段缺失或确认没有 `latest` 则构建。查询错误会停止发布。开启预构建或更改运行镜像名时也须提升插件版本。所有需要的运行镜像推送成功后才发布记录本次版本的新商店；即使所有插件都跳过，仍然发布商店。
+
+### 页面与表单
+
 `view` 是页面入口列表。每项用 `title` 声明多语言标题、`type` 声明接入方式、`entry` 声明页面地址。只填插件实际提供的页面；只有一个入口时也使用列表。
 
 `form` 是插件的表单字段列表，取代原顶层字段 `config`。字段定义和对应的环境变量名不变。
 
 每个表单项可用 `span` 指定它在安装表单中占几格。一行共 24 格，`span` 取 1–24 的整数，省略时默认为 `12`（半行）。相邻两项各占 12 格时并排显示；`span: 24` 则独占一行。
-
-下面的清单示意一个提供概览页和设置页的插件：
-
-```yaml
-version: "1.0"
-plugin:
-  name: dp_rclone
-  version: "1.0.0"
-  defaultLang: zh
-  title:
-    zh: Rclone 同步
-    en: Rclone Sync
-  logo: "image://logo.png"
-  description:
-    zh: 管理文件同步与远程存储
-    en: Manage file synchronization and remote storage
-  readme:
-    zh: "markdown-file://README.md"
-    en: "markdown-file://docs/guide.md"
-  tags:
-    - Tool
-  website: https://rclone.org/
-  github: https://github.com/rclone/rclone
-  document: https://rclone.org/docs/
-  bootstrap: compose
-
-view:
-  - title: { zh: 概览, en: Overview }
-    type: wujie
-    entry: "http://{{DP_PLUGIN_HOST_IP}}:{{SERVER_PORT}}/"
-  - title: { zh: 设置, en: Settings }
-    type: wujie
-    entry: "http://{{DP_PLUGIN_HOST_IP}}:{{SERVER_PORT}}/settings"
-
-form:
-  - name: SERVER_PORT
-    type: number
-    default: "18080"
-  - name: SYNC_PATH
-    label:
-      zh: 本地同步目录
-      en: Local directory
-    type: text
-    span: 24
-    required: true
-```
 
 ### 基础信息
 

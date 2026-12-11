@@ -1,0 +1,30 @@
+services:
+  server:
+    image: dpanel/plugin:dp-caddy-web
+    build:
+      context: ./src
+      dockerfile: Dockerfile
+      args:
+        - HTTP_PROXY
+        - HTTPS_PROXY
+        - NO_PROXY
+        - http_proxy
+        - https_proxy
+        - no_proxy
+    ports:
+      - "${PROXY_BIND_IP:-0.0.0.0}:${PROXY_UI_PORT:-18081}:8080"
+      - "80:80"
+      - "443:443"
+    volumes:
+      - proxy-data:/data
+      - site-content:/srv/sites:ro
+    healthcheck:
+      test: ["CMD", "wget", "-Y", "off", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      start_period: 45s
+      retries: 3
+    restart: unless-stopped
+volumes:
+  proxy-data:
+  site-content:

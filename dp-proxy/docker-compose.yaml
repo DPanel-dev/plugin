@@ -1,9 +1,0 @@
-services:
-  server:
-    image: dpanel/plugin:proxy
-    build:
-      context: ./src
-      dockerfile: Dockerfile
-    ports:
-      - "${PROXY_UI_PORT:-18081}:8080"
-    restart: unless-stopped

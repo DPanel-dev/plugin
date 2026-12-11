@@ -21,6 +21,10 @@ build:
 			release=$$GITHUB_SHA; labels+=(--label "com.dpanel.store.commit=$$release"); tags+=("sha-$$release"); \
 		fi; \
 		for tag in "$${tags[@]}"; do refs+=(--tag "$$repo:$$tag" --tag "registry.cn-hangzhou.aliyuncs.com/dpanel/plugin:$$tag"); done; \
+		bake_args=(--set server.platform=linux/amd64 --set server.platform+=linux/arm64); \
+		for proxy in HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy; do \
+			if [[ -n $${!proxy:-} ]]; then bake_args+=(--set "server.args.$$proxy"); fi; \
+		done; \
 		previous='{}'; \
 		has_latest=$$(skopeo list-tags "docker://$$repo" | jq -er '.Tags | arrays | (index("latest") != null) | tostring'); \
 		if [[ $$has_latest == true ]]; then \
@@ -45,7 +49,7 @@ build:
 				old_version=$$(jq -er --arg key "$$key" '.[$$key] // "" | strings' <<< "$$previous"); \
 				if [[ $$old_version == "$$plugin_version" ]]; then echo "Skip $$image ($$plugin_version)"; else \
 					echo "Publishing $$image ($$plugin_version)"; \
-					(cd "$$dir" && docker buildx bake -f docker-compose.yaml --push --set server.platform=linux/amd64 --set server.platform+=linux/arm64 server); \
+					(cd "$$dir" && docker buildx bake -f docker-compose.yaml --push "$${bake_args[@]}" server); \
 				fi; \
 			fi; \
 			yq -er '(.plugin.package.ignore // []) | select(tag == "!!seq" and all_c(tag == "!!str" and test("^[[:alnum:]_. /-]+$$"))) | join("\n")' "$$manifest" > "$$tmp/paths"; \

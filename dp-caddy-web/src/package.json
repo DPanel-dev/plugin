@@ -1,0 +1,11 @@
+{
+  "name": "dp-caddy-web-ui",
+  "private": true,
+  "scripts": {
+    "build": "esbuild material.js --bundle --minify --format=esm --legal-comments=inline --outfile=app/material.js"
+  },
+  "dependencies": {
+    "@material/web": "2.5.0",
+    "esbuild": "0.25.12"
+  }
+}

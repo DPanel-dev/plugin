@@ -1,0 +1,32 @@
+version: "1.0"
+plugin:
+  name: dp-caddy-web
+  version: "1.0.7"
+  defaultLang: zh
+  title: { zh: Caddy Web 反向代理, en: Caddy Web }
+  description:
+    zh: 管理 Caddy 域名转发、SSL 证书、请求分析、运行日志及 WAF 防护。
+    en: Manage Caddy routes, TLS certificates, request analytics, logs and WAF protection.
+  logo: "image://logo.png"
+  readme: { zh: "markdown-file://README.md" }
+  bootstrap: compose
+  package:
+    prebuild: true
+    ignore:
+      - src/
+view:
+  - title: { zh: 管理, en: Manage }
+    type: iframe
+    entry: "http://{{DP_PLUGIN_HOST_IP}}:{{PROXY_UI_PORT}}/"
+form:
+  - name: PROXY_UI_PORT
+    label: { zh: 配置页面端口, en: Configuration page port }
+    type: number
+    default: "18081"
+    required: true
+  - name: PROXY_BIND_IP
+    label: { zh: 管理端口绑定 IP, en: Management bind IP }
+    type: text
+    default: "0.0.0.0"
+    description: 远程管理请填写宿主机的可信内网 IP，并限制来源；此端口没有登录保护。
+    required: true

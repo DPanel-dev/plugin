@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Caddy Web · Caddy 管理</title>
+    <link rel="icon" href="./logo.png" type="image/png" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside id="navigation" aria-label="栏目导航">
+        <div class="navlabel">站点管理</div>
+        <button
+          type="button"
+          class="nav"
+          data-view="overview"
+          title="总览"
+          aria-label="总览"
+        >
+          <span data-i="chart"></span><span class="nav-title">总览</span>
+        </button>
+        <button
+          type="button"
+          class="nav"
+          data-view="route"
+          title="域名转发"
+          aria-label="域名转发"
+        >
+          <span data-i="route"> </span><span class="nav-title">域名转发</span
+          ><b id="count"> </b>
+        </button>
+        <button
+          type="button"
+          class="nav"
+          data-view="cert"
+          title="SSL 证书"
+          aria-label="SSL 证书"
+        >
+          <span data-i="cert"> </span><span class="nav-title">SSL 证书</span>
+        </button>
+        <div class="navlabel second">监控与安全</div>
+        <button
+          type="button"
+          class="nav"
+          data-view="chart"
+          title="请求分析"
+          aria-label="请求分析"
+        >
+          <span data-i="chart"> </span><span class="nav-title">请求分析</span>
+        </button>
+        <button
+          type="button"
+          class="nav"
+          data-view="log"
+          title="运行日志"
+          aria-label="运行日志"
+        >
+          <span data-i="log"> </span><span class="nav-title">运行日志</span>
+        </button>
+        <button
+          type="button"
+          class="nav"
+          data-view="shield"
+          title="WAF 防护"
+          aria-label="WAF 防护"
+        >
+          <span data-i="shield"> </span><span class="nav-title">WAF 防护</span>
+        </button>
+        <div class="engine">
+          <span data-i="server"> </span>
+          <div>代理监听端口<small>—</small></div>
+        </div>
+      </aside>
+      <main aria-labelledby="view-title">
+        <header class="intro">
+          <button
+            id="menu"
+            type="button"
+            popovertarget="navigation"
+            aria-label="栏目导航"
+            title="栏目导航"
+          >
+            <span data-i="menu"></span>
+          </button>
+          <h1 id="view-title">总览</h1>
+          <div class="tools" id="tools"></div>
+          <md-filled-button id="action"></md-filled-button>
+        </header>
+        <section id="waf-bar" hidden aria-label="WAF 导航和筛选"></section>
+        <div id="sync" role="status" hidden>更新失败，正在重试。</div>
+        <div id="message" role="alert" hidden></div>
+        <div id="content"></div>
+      </main>
+    </div>
+    <md-dialog id="editor" aria-labelledby="editor-title">
+      <div slot="headline" id="editor-title">添加转发</div>
+      <form slot="content" id="rule" novalidate>
+        <div id="editor-body">
+          <section id="panel-basic" class="rule-panel">
+            <h3>站点基础配置</h3>
+            <md-outlined-text-field name="siteName" label="名称" required></md-outlined-text-field>
+            <md-outlined-text-field
+              name="domain"
+              label="访问主机"
+              placeholder="nas.example.com, files.example.com"
+              supporting-text="多个主机用空格或逗号分隔；支持域名、短主机名、IP、单层泛域名和 HTTP 兜底 *"
+              required
+            ></md-outlined-text-field>
+            <label>全站请求体上限（MiB）
+              <input name="bodyMiB" type="number" step="1" min="0" max="1048576" placeholder="不额外限制">
+            </label>
+            <details id="connection">
+              <summary>协议与连接（本站全局配置）</summary>
+              <p>上游连接设置用于本站所有反向代理路径，留空使用默认值。</p>
+              <div class="rule-grid">
+                <label
+                  >上游 HTTP 版本<select name="version">
+                    <option value="">自动</option>
+                    <option>1.1</option>
+                    <option value="2">HTTP/2（明文使用 h2c）</option>
+                  </select></label
+                ><label
+                  >上游 Host<input
+                    name="host"
+                    placeholder="使用默认 Host" /></label
+                ><label
+                  >TLS 校验名称（HTTPS 上游）<input
+                    name="serverName"
+                    placeholder="默认使用上游主机名"
+                /></label>
+              </div>
+              <div class="rule-grid" id="connection-number"></div>
+              <label class="check"
+                ><input
+                  name="stream"
+                  type="checkbox"
+                />立即发送响应（不攒批）</label
+              >
+            </details>
+          </section>
+          <section id="panel-root" class="rule-panel">
+            <h3>根路径 /</h3>
+            <div id="root-rule"></div>
+          </section>
+          <section id="panel-paths" class="rule-panel" hidden>
+            <div id="path-overview">
+              <h3>路径转发规则</h3>
+              <button type="button" class="rule-add" id="add-path">＋ 添加子路径</button>
+              <div id="path-list"></div>
+            </div>
+            <div id="path-editor" hidden></div>
+          </section>
+          <section id="panel-tls" class="rule-panel" hidden>
+            <div class="pair">
+              <md-outlined-select name="tls" label="SSL 证书">
+                <md-select-option value="http" selected
+                  ><span slot="headline">仅 HTTP</span></md-select-option
+                >
+                <md-select-option value="auto"
+                  ><span slot="headline">自动签发</span></md-select-option
+                >
+                <md-select-option value="manual"
+                  ><span slot="headline">手动导入 PEM</span></md-select-option
+                >
+              </md-outlined-select>
+            </div>
+            <div id="pem" hidden>
+              <p>导入匹配该域名的证书链和私钥；编辑时两项留空即保留原证书。</p>
+              <md-outlined-text-field
+                label="证书链"
+                name="certificate"
+                type="textarea"
+                rows="3"
+                spellcheck="false"
+              ></md-outlined-text-field>
+              <md-outlined-text-field
+                label="私钥"
+                name="key"
+                type="textarea"
+                rows="3"
+                spellcheck="false"
+                autocomplete="off"
+              ></md-outlined-text-field>
+            </div>
+            <label id="http-entry" hidden
+              >HTTP 访问策略<select name="httpEntry">
+                <option value="">默认（跳转 HTTPS）</option>
+                <option value="redirect">跳转到 HTTPS（308）</option>
+                <option value="reject">不接受 HTTP 转发（404）</option>
+              </select></label
+            >
+            <p id="tls-scope" hidden></p>
+            <p id="cert-status"></p>
+          </section>
+
+        </div>
+        <p id="form-error" role="alert"></p>
+      </form>
+      <div slot="actions" class="actions">
+        <md-text-button id="remove">删除规则</md-text-button>
+        <md-text-button id="cancel">取消</md-text-button>
+        <md-filled-button type="submit" form="rule" id="save"
+          >保存并应用</md-filled-button
+        >
+      </div>
+    </md-dialog>
+    <md-dialog id="delete-rule" aria-labelledby="delete-title">
+      <div slot="headline" id="delete-title">删除转发规则</div>
+      <p slot="content"></p>
+      <form slot="actions" method="dialog" class="actions">
+        <md-text-button type="submit" value="cancel" autofocus
+          >取消</md-text-button
+        >
+        <md-text-button type="submit" value="delete">确认删除</md-text-button>
+      </form>
+    </md-dialog>
+    <dialog id="operation-confirm" aria-labelledby="operation-confirm-title">
+      <form method="dialog">
+        <h2 id="operation-confirm-title"></h2>
+        <p id="operation-impact"></p>
+        <div class="confirm-actions">
+          <button value="cancel" autofocus>取消</button>
+          <button value="apply">确定</button>
+        </div>
+      </form>
+    </dialog>
+    <md-dialog id="waf-dialog" aria-labelledby="waf-title">
+      <header slot="headline"><div><small class="w-kicker">WAF 防护</small><h2 id="waf-title"></h2></div><md-icon-button type="button" data-w-op="close" aria-label="关闭详情" title="关闭">×</md-icon-button></header>
+      <div slot="content"><div class="waf-body"></div><p role="alert"></p></div>
+    </md-dialog>
+    <md-dialog id="waf-confirm" aria-labelledby="waf-confirm-title">
+      <h2 slot="headline" id="waf-confirm-title"></h2><p slot="content"></p>
+      <form method="dialog" slot="actions"><md-text-button type="submit" value="cancel" autofocus>取消</md-text-button><md-filled-button type="submit" value="apply">确定</md-filled-button></form>
+    </md-dialog>
+    <dialog id="address-dialog">
+      <form method="dialog">
+        <h2>打开站点</h2>
+        <label
+          >访问主机或地址<input id="address-value" autocomplete="off" required
+        /></label>
+        <p id="address-note"></p>
+        <div>
+          <button type="button" id="address-cancel">关闭</button
+          ><button id="address-open">打开站点</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="notice" role="status" hidden></div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

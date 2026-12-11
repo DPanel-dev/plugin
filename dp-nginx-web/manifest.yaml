@@ -1,0 +1,57 @@
+version: "1.0"
+plugin:
+  name: dp-nginx-web
+  version: "1.0.0"
+  defaultLang: zh
+  title: { zh: Nginx Web 反向代理, en: Nginx Web }
+  description:
+    zh: 通过 Nginx Web 管理反向代理规则、证书和运行日志。
+    en: Manage Nginx proxy rules, certificates and logs with Nginx Web.
+  readme: { zh: "markdown-file://README.md" }
+  github: https://github.com/chenpingonline/nginx-web
+  document: https://github.com/chenpingonline/nginx-web/blob/master/docker/README.md
+  bootstrap: compose
+view:
+  - title: { zh: 管理, en: Manage }
+    type: iframe
+    entry: "http://{{DP_PLUGIN_HOST_IP}}:{{NGINX_WEB_UI_PORT}}/"
+form:
+  - name: FNPROXY_FRAME_ANCESTORS
+    label: { zh: 允许嵌入的 DPanel 来源, en: Trusted DPanel origin }
+    type: text
+    span: 24
+    placeholder: http://192.168.1.10:8807
+    description: 填写浏览器访问 DPanel 的协议、主机和端口，不含路径；多个可信来源用英文逗号分隔。
+    required: true
+  - name: NGINX_WEB_PASSWORD_FILE
+    label: { zh: 管理员密码文件路径, en: Admin password file path }
+    type: text
+    span: 24
+    description: 先按插件说明在 Docker 宿主机创建文件，再填绝对路径。请勿在此填写密码。
+    required: true
+  - name: NGINX_WEB_BIND_IP
+    label: { zh: 管理端口绑定地址, en: Management bind address }
+    type: text
+    default: "127.0.0.1"
+    description: 默认仅本机访问。从局域网打开面板时，改为 Docker 宿主机的管理网 IP。
+    required: true
+  - name: NGINX_WEB_UI_PORT
+    label: { zh: 管理页面端口, en: Management port }
+    type: number
+    default: "18082"
+    required: true
+  - name: NGINX_WEB_HTTP_PORT
+    label: { zh: HTTP 代理端口, en: HTTP proxy port }
+    type: number
+    default: "18083"
+    required: true
+  - name: NGINX_WEB_HTTPS_PORT
+    label: { zh: HTTPS 代理端口, en: HTTPS proxy port }
+    type: number
+    default: "18443"
+    required: true
+  - name: NGINX_WEB_DEFAULT_PORT
+    label: { zh: 默认监听端口（容器 9080）, en: Default listener port (container 9080) }
+    type: number
+    default: "19080"
+    required: true

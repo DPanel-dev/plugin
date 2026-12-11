@@ -3,6 +3,6 @@ dp_example/src/app/node_modules/
 .DS_Store
 **/.DS_Store
 
-/dp-proxy/src/node_modules/
-/dp-proxy/src/site/app.js
+/dp-caddy-web/src/node_modules/
+/dp-caddy-web/src/app/material.js
 /store.zip

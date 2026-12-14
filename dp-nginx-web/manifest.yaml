@@ -23,11 +23,11 @@ form:
     placeholder: http://192.168.1.10:8807
     description: 填写浏览器访问 DPanel 的协议、主机和端口，不含路径；多个可信来源用英文逗号分隔。
     required: true
-  - name: NGINX_WEB_PASSWORD_FILE
-    label: { zh: 管理员密码文件路径, en: Admin password file path }
-    type: text
+  - name: FNPROXY_ADMIN_PASSWORD
+    label: { zh: 管理员密码, en: Admin password }
+    type: password
     span: 24
-    description: 先按插件说明在 Docker 宿主机创建文件，再填绝对路径。请勿在此填写密码。
+    description: 设置 Nginx Web 管理员 admin 的登录密码（8–72 字节），不要复用面板密码。
     required: true
   - name: NGINX_WEB_BIND_IP
     label: { zh: 管理端口绑定地址, en: Management bind address }

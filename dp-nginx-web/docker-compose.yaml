@@ -10,10 +10,8 @@ services:
       - "${NGINX_WEB_DEFAULT_PORT:-19080}:9080"
     environment:
       FNPROXY_ADMIN_USER: admin
-      FNPROXY_ADMIN_PASSWORD_FILE: /run/secrets/admin_password
+      FNPROXY_ADMIN_PASSWORD: "${FNPROXY_ADMIN_PASSWORD:?Set the Nginx Web admin password}"
       FNPROXY_FRAME_ANCESTORS: "${FNPROXY_FRAME_ANCESTORS:-}"
-    secrets:
-      - admin_password
     volumes:
       - nginx-web-data:/data
     read_only: true
@@ -26,10 +24,6 @@ services:
       - no-new-privileges:true
     sysctls:
       net.ipv4.ip_unprivileged_port_start: "0"
-
-secrets:
-  admin_password:
-    file: "${NGINX_WEB_PASSWORD_FILE:?Set the absolute path to the admin password file}"
 
 volumes:
   nginx-web-data:

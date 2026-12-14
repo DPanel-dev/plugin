@@ -1,0 +1,3 @@
+[submodule "dp-caddy-web"]
+	path = dp-caddy-web
+	url = https://github.com/DPanel-dev/plugin-caddy-web.git

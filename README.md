@@ -12,7 +12,7 @@
 
 ## 打包与发布插件源
 
-- **发布调试商店**：`make build` 将所有一级插件目录（含清单、Compose 和源码）直接打包并推送到 Docker Hub 的 `dpanel/plugin:beta`。它不查插件版本、不预编译、不应用 `plugin.package.ignore`、不生成 ZIP，也不改 `:latest` 或插件运行镜像。仅跳过 `.git`、`.DS_Store`、`node_modules` 等本机杂项；未提交文件也可能被发布，推送前请检查。debug 安装端应同步这个商店并允许 Compose 在本地构建。
+- **发布调试商店**：`make build` 将所有一级插件目录（含清单、Compose 和源码）直接打包并推送到 Docker Hub 的 `dpanel/plugin:beta`。它不查插件版本、不预编译、不应用 `plugin.package.ignore`、不生成 ZIP，也不改 `:latest` 或插件运行镜像。打包时跳过 `.git`、`.DS_Store`、`node_modules`，并排除每个插件根目录下的 `build/`、`dist/`、`tests/` 和 `Makefile`；未提交文件也可能被发布，推送前请检查。debug 安装端应同步这个商店并允许 Compose 在本地构建。
 - **正式发布**：本地和 Actions 都执行 `make build VERSION=v1.2.3`，直接构建当前目录。本地不需要 Git 仓库或提交；未提交、未跟踪且不在打包排除规则中的插件文件也会发布，请先检查。Actions 先 checkout 发布标签，再运行同一命令。构建按需通过插件 Compose 发布 amd64/arm64 运行镜像，然后将正式商店镜像推到 Docker Hub 和阿里云（版本标签和 `latest`）。Makefile 不生成或上传 ZIP。
 - **发布溯源**：正式构建只使用调用环境提供的 `GITHUB_SHA` 记录源码提交，不用它选择文件。Actions 提供该值时写入 `store.commit`、用它作为 `release` 并发布 `sha-<commit>` 标签；未提供时使用 `worktree-<UUID>` 标识本次构建，不写 `store.commit`，不发布 SHA 标签。
 - **构建环境**：使用当前 Docker context、Buildx builder 和登录凭据。需要 Docker Buildx、Mike Farah yq v4、rsync；生成工作区构建标识时使用 uuidgen；正式版还需要 Compose、skopeo、jq、双架构构建能力和两个仓库的推送权限。Makefile 不安装工具或登录仓库。

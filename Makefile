@@ -59,6 +59,8 @@ build:
 				printf '/%s/\n' "$$path"; \
 			done < "$$tmp/paths" > "$$tmp/ignore"; \
 			exclude+=(--exclude=dist --exclude-from="$$tmp/ignore"); \
+		else \
+			exclude+=(--exclude=/build/ --exclude=/dist/ --exclude=/tests/ --exclude=/Makefile); \
 		fi; \
 		rsync -rt "$${exclude[@]}" "$$dir/" "$$tmp/store/$$name/"; \
 	done; \

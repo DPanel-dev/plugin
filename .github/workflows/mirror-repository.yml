@@ -13,6 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
+          token: ${{ secrets.MY_GITHUB_TOKEN }}
+          persist-credentials: false
 
       - name: Ensure registry inspection tool is available
         run: command -v skopeo || (sudo apt-get update && sudo apt-get install -y skopeo)

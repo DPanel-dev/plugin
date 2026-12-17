@@ -1,5 +1,6 @@
 services:
   server:
+    image: dpanel/plugin:dp-demo
     build:
       context: ./src
       dockerfile: Dockerfile
@@ -12,7 +13,4 @@ services:
       DISPLAY_COLOR: "${DISPLAY_COLOR:-#0000ff}"
       START_AT: "${START_AT:-2026-12-07 14:30:00}"
       DISPLAY_NOTE: ${DISPLAY_NOTE:-}
-      SERVER_PORT: ${SERVER_PORT:-18080}
-    ports:
-      - "${SERVER_PORT:-18080}:${SERVER_PORT:-18080}"
     restart: unless-stopped

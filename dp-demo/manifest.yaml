@@ -1,6 +1,6 @@
 plugin:
   name: dp-demo
-  version: "1.0.2"
+  version: "1.0.3"
   defaultLang: zh
   title:
     zh: 配置展示示例
@@ -19,29 +19,24 @@ plugin:
   document: https://github.com/DPanel-dev/plugin/blob/main/dp_example/README.md
 
 view:
-  - title: { zh: 配置展示, en: Configuration Display }
+  - name: admin
+    title: { zh: 配置展示, en: Configuration Display }
     type: wujie
-    entry: "http://{{DP_PLUGIN_HOST_IP}}:{{SERVER_PORT}}/"
-  - title: { zh: 测试 1, en: test1 }
+    entry: "tcp://server:80"
+  - name: test1
+    title: { zh: 测试 1, en: test1 }
     type: wujie
-    entry: "http://{{DP_PLUGIN_HOST_IP}}:{{SERVER_PORT}}/"
-  - title: { zh: 测试 2, en: test2 }
+    entry: "tcp://server:80"
+  - name: test2
+    title: { zh: 测试 2, en: test2 }
     type: wujie
-    entry: "http://{{DP_PLUGIN_HOST_IP}}:{{SERVER_PORT}}/"
-  - title: { zh: 测试 3, en: test3 }
+    entry: "tcp://server:80"
+  - name: test3
+    title: { zh: 测试 3, en: test3 }
     type: wujie
-    entry: "http://{{DP_PLUGIN_HOST_IP}}:{{SERVER_PORT}}/"
+    entry: "tcp://server:80"
 
 form:
-  - name: SERVER_PORT
-    label:
-      zh: 示例服务端口
-      en: Example server port
-    type: number
-    span: 12
-    description: 示例页面和配置 API 在宿主机上使用的端口
-    default: "18080"
-    required: true
   - name: DISPLAY_TITLE
     label:
       zh: 展示标题

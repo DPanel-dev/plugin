@@ -58,7 +58,7 @@ apps:
   - name: dp-demo
     channel: stable
     bootstrap: compose
-    prebuild: false
+    prebuild: true
 ```
 
 - `repository.version` 与 `com.dpanel.version` 相同，正式版去掉标签开头的 `v`，测试版为 `beta`。
@@ -133,7 +133,23 @@ root 必须存在且为实际目录，不能通过符号链接跳转；拒绝包
 
 ### 页面与表单
 
-`view` 是页面入口列表。每项用 `title` 声明多语言标题、`type` 声明接入方式、`entry` 声明页面地址。只填插件实际提供的页面；只有一个入口时也使用列表。
+`view` 是页面入口列表，即使只有一个入口也使用列表。`name` 是插件内唯一、稳定的路径段，`title` 是多语言标题，`type` 指定页面加载方式，`entry` 指定连接方式。修改标题或内部端口时保留 `name`，避免外部路径变化。
+
+```yaml
+view:
+  - name: admin
+    title: { zh: 管理, en: Manage }
+    type: iframe
+    entry: "tcp://server:8080"
+```
+
+- `http://`、`https://` 地址由浏览器直接访问。
+- `tcp://<Compose 服务名>:<容器内部端口>` 指向容器内的 HTTP 服务，例如 `tcp://server:8080`。
+- `unix://<Compose 服务名>/<套接字路径>` 指向容器内的 Unix 套接字，例如 `unix://server/run/app.sock` 对应绝对路径 `/run/app.sock`。
+
+两种代理入口都使用 Compose 文件中 `services` 下的服务名，不填 IP 地址或容器名称。面板按服务名定位容器，再在容器内连接目标。插件运行镜像须提供 `socat`，无需发布管理端口。代理端应校验连接类型与目标，不将 `entry` 当作任意命令执行。
+
+转发入口需要面板支持插件代理，旧版面板无法直接打开。约定外部路径为 `/plugin/{plugin.name}/{view.name}/`，例如 `/plugin/dp-caddy-web/admin/`。代理剥离该前缀后转发到插件根路径。页面资源和 API 请求要相对入口解析，例如 `./api/state`，不要使用指向面板根路径的 `/api/state`。
 
 `form` 是插件的表单字段列表，取代原顶层字段 `config`。字段定义和对应的环境变量名不变。
 

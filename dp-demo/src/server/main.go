@@ -5,20 +5,10 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"strconv"
 	"time"
 )
 
 func main() {
-	port := os.Getenv("SERVER_PORT")
-	if port == "" {
-		port = "18080"
-	}
-	portNumber, err := strconv.Atoi(port)
-	if err != nil || portNumber < 1 || portNumber > 65535 {
-		log.Fatalf("invalid SERVER_PORT: %q", port)
-	}
-
 	config := map[string]string{
 		"DISPLAY_TITLE":   os.Getenv("DISPLAY_TITLE"),
 		"DISPLAY_MESSAGE": os.Getenv("DISPLAY_MESSAGE"),
@@ -28,7 +18,6 @@ func main() {
 		"DISPLAY_COLOR":   os.Getenv("DISPLAY_COLOR"),
 		"START_AT":        os.Getenv("START_AT"),
 		"DISPLAY_NOTE":    os.Getenv("DISPLAY_NOTE"),
-		"SERVER_PORT":     port,
 	}
 
 	mux := http.NewServeMux()
@@ -46,7 +35,7 @@ func main() {
 		}
 	})
 	server := &http.Server{
-		Addr:              ":" + port,
+		Addr:              "127.0.0.1:80",
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 	}

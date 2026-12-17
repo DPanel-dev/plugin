@@ -13,8 +13,8 @@ COPY server/go.mod server/main.go ./
 RUN CGO_ENABLED=0 go build -trimpath -o /out/example .
 
 FROM alpine:3.21
+RUN apk add --no-cache socat
 WORKDIR /app
 COPY --from=backend /out/example ./example
 COPY --from=frontend /build/app/dist ./asset
-EXPOSE 18080
 CMD ["./example"]

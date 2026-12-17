@@ -8,9 +8,10 @@ apps:
   - name: dp-demo
     channel: stable
     bootstrap: compose
+    prebuild: true
 
   - name: dp-caddy-web
-    channel: stable
+    channel: beta
     bootstrap: compose
     prebuild: true
     ignore:

@@ -1,0 +1,19 @@
+repository:
+  source: https://github.com/DPanel-dev/plugin
+  version: ""
+  release: ""
+  createdAt: ""
+
+apps:
+  - name: dp-demo
+    channel: stable
+    bootstrap: compose
+
+  - name: dp-caddy-web
+    channel: stable
+    bootstrap: compose
+    prebuild: true
+    ignore:
+      - src/
+      - tests/
+      - build/

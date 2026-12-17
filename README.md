@@ -10,13 +10,64 @@
 
 每个插件都必须提供 `manifest.yaml` 和 `docker-compose.yaml`。清单描述插件身份、表单和页面入口；Compose 描述运行哪些服务、如何取得或构建镜像。`src/` 不是必需目录。有页面的插件自行构建并提供可访问的页面地址，在清单的 `view` 中声明入口。
 
+## 商店清单
+
+仓库根目录的 [manifest.yaml](manifest.yaml) 是唯一的收录清单。`repository.source` 填写来源仓库地址，不带凭据、分支、末尾斜线或 `.git`。`repository.version`、`repository.release`、`repository.createdAt` 留空，由构建程序写入发布副本，不回写源码。
+
+`apps` 是按发布顺序排列的对象数组。移除条目即停止收录，未声明的目录不参与构建。下架需要重新发布并同步商店，不会自动卸载已安装的插件。
+
+| 字段 | 默认值 | 说明 |
+| --- | --- | --- |
+| `name` | 必填 | 唯一标识，与一级目录名、`plugin.name` 一致 |
+| `channel` | `stable` | `stable` 进入正式和测试商店；`beta` 仅进入测试商店 |
+| `bootstrap` | `compose` | 目前仅支持 `compose` |
+| `prebuild` | `false` | 正式版是否使用预构建的运行镜像 |
+| `ignore` | `[]` | 正式打包额外排除的目录，相对于插件目录，不支持通配符或 `..` |
+
 ## 打包与发布插件源
 
-- **发布调试商店**：`make build` 将所有一级插件目录（含清单、Compose 和源码）直接打包并推送到 Docker Hub 的 `dpanel/plugin:beta`。它不查插件版本、不预编译、不应用 `plugin.package.ignore`、不生成 ZIP，也不改 `:latest` 或插件运行镜像。打包时跳过 `.git`、`.DS_Store`、`node_modules`，并排除每个插件根目录下的 `build/`、`dist/`、`tests/` 和 `Makefile`；未提交文件也可能被发布，推送前请检查。debug 安装端应同步这个商店并允许 Compose 在本地构建。
-- **正式发布**：本地和 Actions 都执行 `make build VERSION=v1.2.3`，直接构建当前目录。本地不需要 Git 仓库或提交；未提交、未跟踪且不在打包排除规则中的插件文件也会发布，请先检查。Actions 先 checkout 发布标签，再运行同一命令。构建按需通过插件 Compose 发布 amd64/arm64 运行镜像，然后将正式商店镜像推到 Docker Hub 和阿里云（版本标签和 `latest`）。Makefile 不生成或上传 ZIP。
-- **发布溯源**：正式构建只使用调用环境提供的 `GITHUB_SHA` 记录源码提交，不用它选择文件。Actions 提供该值时写入 `store.commit`、用它作为 `release` 并发布 `sha-<commit>` 标签；未提供时使用 `worktree-<UUID>` 标识本次构建，不写 `store.commit`，不发布 SHA 标签。
-- **构建环境**：使用当前 Docker context、Buildx builder 和登录凭据。需要 Docker Buildx、Mike Farah yq v4、rsync；生成工作区构建标识时使用 uuidgen；正式版还需要 Compose、skopeo、jq、双架构构建能力和两个仓库的推送权限。Makefile 不安装工具或登录仓库。
-- **ZIP 回退源**：推送 `v*` 标签后，Actions 运行同一正式构建命令，再按本次推送返回的 digest 导出商店文件系统，压成 `store.zip` 上传到 GitHub Release。ZIP 根目录与镜像内容一致，不是 `docker save` 或 GitHub 源码归档。固定回退地址是 `https://github.com/DPanel-dev/plugin/releases/latest/download/store.zip`。本地如需手动发布 ZIP，可设置 `STORE_METADATA_FILE` 保存 Buildx 结果，按其中的 `containerimage.digest` 使用与 workflow 相同的导出步骤。
+完整发布只需执行一次 `make build`。它先执行 `prepare`，再按发布清单顺序为每个 `prebuild: true` 的插件调用一次 `make prebuild NAME=插件名`，最后构建并推送商店镜像。构建读取当前工作区（包括未提交、未跟踪的文件），请先检查内容并检出清单中声明的子模块。Actions 会随发布标签检出子模块指定的提交。
+
+| 命令 | 收录与构建 | 发布目标 |
+| --- | --- | --- |
+| `make build` | 测试版，收录 `stable` 和 `beta`，保留源码，忽略 `prebuild` 和 `ignore` | 仅 Docker Hub 的 `dpanel/plugin:beta`，不发布运行镜像或 ZIP |
+| `make build VERSION=v1.2.3` | 正式版，只收录 `stable`，按需预构建 amd64/arm64 运行镜像，应用 `ignore` | Docker Hub 和阿里云的版本标签及 `latest`；仅标签工作流自动发布 ZIP |
+
+需要分步操作时：
+
+- `make prepare` 或 `make prepare VERSION=v1.2.3`：仅准备测试版或正式版，**不推送**。每次重新生成 `runtime/store/` 和镜像参数 `runtime/image-args`，可直接检查打包内容。只有 `runtime/store/` 会进入商店镜像。
+- `make prebuild NAME=dp-caddy-web`：不依赖 `prepare`，直接使用指定插件的源码，按[版本与重建](#版本与重建)规则决定是否**推送该插件的运行镜像**。手动指定插件不受发布渠道筛选，不发布商店镜像。
+
+两种构建都排除 `.git`、`.DS_Store` 和 `node_modules`。测试版还排除每个插件根目录的 `build/`、`dist/`、`tests/` 和 `Makefile`；正式版额外排除各层 `dist`。构建在推送前校验声明、插件标识和版本、Compose 及本地构建路径，收录结果为空时报错。
+
+构建需要 GNU Make、Bash、Docker Buildx、Docker Compose（支持 `config --format json --no-path-resolution`）、Mike Farah yq v4、jq、rsync 和 realpath。生成工作区修订号需要 uuidgen；预构建还需要 skopeo 和双架构构建能力。使用当前 Docker context、builder 和登录凭据。
+
+### 发布清单与 ZIP
+
+`prepare` 在 `runtime/store/manifest.yaml` 生成发布清单。`apps` 仅包含本次发布的条目，补齐默认值，保留原渠道，不写入 `ignore`。测试版的 `prebuild` 一律为 `false`；正式版复用已有运行镜像时仍为 `true`。每个插件的清单和 Compose 文件原样保存在各自目录，不把应用声明合并进商店清单。
+
+例如使用当前收录配置和示例提交号构建 `v1.2.3`，正式商店的 `manifest.yaml` 如下：
+
+```yaml
+repository:
+  source: https://github.com/DPanel-dev/plugin
+  version: "1.2.3"
+  release: "0123456789012345678901234567890123456789"
+  createdAt: "2026-12-16T11:20:37Z"
+apps:
+  - name: dp-demo
+    channel: stable
+    bootstrap: compose
+    prebuild: false
+```
+
+- `repository.version` 与 `com.dpanel.version` 相同，正式版去掉标签开头的 `v`，测试版为 `beta`。
+- `repository.release` 与 `com.dpanel.release` 相同。正式构建提供 `GITHUB_SHA` 时使用完整提交号，同时写入 `com.dpanel.store.commit` 和发布 `sha-<commit>` 标签；未提供时和测试版均用 `worktree-<UUID>`，不写提交标签。`GITHUB_SHA` 只用于溯源，不选择构建文件。
+- `repository.createdAt` 与 `com.dpanel.image.createdAt` 共用一次生成的 UTC 时间；`repository.source` 同时写入 `com.dpanel.store.source`。
+
+推送 `v*` 标签后，[Actions](.github/workflows/mirror-repository.yml) 按本次推送返回的镜像 digest 导出文件系统，直接压成 `store.zip` 上传至 GitHub Release。ZIP 根目录保留同一份 `manifest.yaml`，无需查询 GitHub API 获取修订号。回退地址是 `https://github.com/DPanel-dev/plugin/releases/latest/download/store.zip`。本地默认在 `runtime/store-image.json` 保存 Buildx 返回的 `containerimage.digest`，可通过 `STORE_METADATA_FILE` 指定其他路径，按工作流手动导出。
+
+**切换前确认服务端兼容性。** 仍强制校验插件顶层 `version` 和 `plugin.bootstrap` 的 DPanel 无法同步新格式。新消费端需从商店清单读取启动方式和预构建状态，再按 `name` 读取对应插件清单。直接检出的 Git 工作区是构建输入，不能当作已发布的镜像或 ZIP。
 
 ## 镜像元数据协议
 
@@ -65,27 +116,20 @@ root 必须存在且为实际目录，不能通过符号链接跳转；拒绝包
 
 以上是发布者与消费者的协议约定，不表示所有消费端已经实现版本检测和 root 剥离。旧插件消费者仍依赖 `com.dpanel.plugin.source` 与 `com.dpanel.plugin.root` 时，发布者暂时保留与 `store.source/root` 同值的旧 label；这些字段仅用于迁移兼容，待消费端完成切换并验证后移除，不放入 annotation。旧消费者只支持 `root=/` 时，不能宣称其支持其他目录。
 
-## manifest.yaml
+## 插件 manifest.yaml
+
+插件清单只描述 `plugin`、`view` 和 `form`。不再声明顶层协议版本、`plugin.online`、`plugin.bootstrap` 或 `plugin.package`。收录、启动和打包策略统一在[商店清单](#商店清单)中维护。
 
 ### 选择运行镜像的交付方式
 
-- **安装时构建**：在 Compose 中声明 `build`，商店包须保留该服务的 Dockerfile 和构建所需文件。
-- **发布时预构建**：在清单中设置 `plugin.package.prebuild: true`，在 Compose 的 `services.server` 下用 `build` 声明构建配置，用 `image` 指定运行镜像。安装时直接使用该镜像，无需构建源码。
-
-是否预构建镜像与哪些目录进入商店包分别控制：
-
-| 字段 | 默认值 | 作用 |
-| --- | --- | --- |
-| `plugin.package.prebuild` | `false` | `true` 表示正式发布时按 Compose 的 `server` 服务检查并按需发布运行镜像。不会自动从商店包排除 `build.context`。 |
-| `plugin.package.ignore` | `[]` | 从正式商店镜像中排除指定目录；回退 ZIP 从该镜像导出。路径相对于插件目录；不影响运行镜像构建，不改写 Compose，也不影响 Git 源。不要排除安装时需要的挂载文件或构建目录。 |
-
-**安装端支持：**当前发布流程已读取 `prebuild`，面板安装流程尚未根据它切换启动方式。手动安装或更新预构建插件时，在插件目录执行 `docker compose pull server` 拉取运行镜像，再执行 `docker compose up -d --no-build` 启动服务。
+- **安装时构建**：在 Compose 中声明 `build`，商店包须保留构建上下文、Dockerfile 和所需源码。直接使用现成镜像的服务无需提供 Dockerfile。
+- **发布时预构建**：在根清单应用条目中设置 `prebuild: true`，在插件 Compose 的 `services.server` 下声明 `build` 和 `image`。预构建使用原始插件目录，`ignore` 只影响商店包。若正式包不需要源码，显式排除源码目录；不要排除安装所需的挂载文件。手动安装时可执行 `docker compose pull server` 和 `docker compose up -d --no-build`。
 
 ### 版本与重建
 
-清单顶层 `version: "1.0"` 是格式版本；`plugin.version` 是插件版本，新插件从 `"1.0.0"` 开始。对预构建插件，只要改动会改变运行镜像内容（例如修改打进镜像的页面或升级基础镜像），就必须递增 `plugin.version`。只改商店展示用的 README 不需要重建运行镜像。
+`plugin.version` 是非空的插件版本字符串，新插件从 `"1.0.0"` 开始。对预构建插件，开启预构建、更改运行镜像名或修改运行镜像内容（如页面或基础镜像）时必须递增版本。只改商店展示用的 README 不需要重建运行镜像。
 
-发布端只读取一次 Docker Hub 正式商店 `dpanel/plugin:latest` 的 config labels，不查询各运行镜像的版本。对 `prebuild: true` 的插件，`com.dpanel.plugin.<插件名>.version` 与清单版本相同就跳过；不同、字段缺失或确认没有 `latest` 则构建。查询错误会停止发布。开启预构建或更改运行镜像名时也须提升插件版本。所有需要的运行镜像推送成功后才发布记录本次版本的新商店；即使所有插件都跳过，仍然发布商店。
+有预构建任务时，发布端只读取一次 Docker Hub 正式商店 `dpanel/plugin:latest` 的 config labels。`com.dpanel.plugin.<插件名>.version` 与插件版本相同就跳过；不同、字段缺失或确认没有 `latest` 则构建。查询错误会停止发布。所有需要的运行镜像推送成功后才发布新商店；即使所有插件都跳过，仍然发布商店。
 
 ### 页面与表单
 

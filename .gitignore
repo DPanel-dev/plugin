@@ -4,3 +4,4 @@ dp_example/src/app/node_modules/
 **/.DS_Store
 
 /store.zip
+/runtime/

@@ -6,7 +6,7 @@
 
 ## 目录组织
 
-每个插件占仓库或商店 ZIP 根目录下的一个一级目录。目录名必须与 `plugin.name` 完全一致，格式为 `前缀-插件名` 或 `前缀_插件名`。前缀标识发布者，两部分使用小写字母、数字和连字符。每个目录只保存当前版本，升级时更新原目录，不建版本子目录。
+在仓库或商店 ZIP 中，每个插件占一个一级目录；在单插件 ZIP 中，插件目录内的文件直接放在 ZIP 根目录。插件目录名必须与 `plugin.name` 完全一致，格式为 `前缀-插件名` 或 `前缀_插件名`。前缀标识发布者，两部分使用小写字母、数字和连字符。每个目录只保存当前版本，升级时更新原目录，不建版本子目录。
 
 每个插件都必须提供 `manifest.yaml` 和 `docker-compose.yaml`。清单描述插件身份、表单和页面入口；Compose 描述运行哪些服务、如何取得或构建镜像。`src/` 不是必需目录。有页面的插件自行构建并提供可访问的页面地址，在清单的 `view` 中声明入口。
 
@@ -14,7 +14,7 @@
 
 仓库根目录的 [manifest.yaml](manifest.yaml) 是唯一的收录清单。`repository.source` 填写来源仓库地址，不带凭据、分支、末尾斜线或 `.git`。`repository.version`、`repository.release`、`repository.createdAt` 留空，由构建程序写入发布副本，不回写源码。
 
-`apps` 是按发布顺序排列的对象数组。移除条目即停止收录，未声明的目录不参与构建。下架需要重新发布并同步商店，不会自动卸载已安装的插件。
+`apps` 是按发布顺序排列的对象数组。移除条目即停止收录，未声明的目录不参与商店构建。下架需要重新发布并同步商店，不会自动卸载已安装的插件。
 
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -26,25 +26,56 @@
 
 ## 打包与发布插件源
 
-完整发布只需执行一次 `make build`。它先执行 `prepare`，再按发布清单顺序为每个 `prebuild: true` 的插件调用一次 `make prebuild NAME=插件名`，最后构建并推送商店镜像。构建读取当前工作区（包括未提交、未跟踪的文件），请先检查内容并检出清单中声明的子模块。Actions 会随发布标签检出子模块指定的提交。
+在仓库根目录执行 `make` 或 `make help` 查看帮助。只有 `make build` 会推送镜像。
 
-| 命令 | 收录与构建 | 发布目标 |
+| 命令 | 用途 | 产物或发布目标 |
 | --- | --- | --- |
-| `make build` | 测试版，收录 `stable` 和 `beta`，保留源码，忽略 `prebuild` 和 `ignore` | 仅 Docker Hub 的 `dpanel/plugin:beta`，不发布运行镜像或 ZIP |
-| `make build VERSION=v1.2.3` | 正式版，只收录 `stable`，按需预构建 amd64/arm64 运行镜像，应用 `ignore` | Docker Hub 和阿里云的版本标签及 `latest`；仅标签工作流自动发布 ZIP |
+| `make package NAME=dp-demo` | 独立打包指定插件，无需商店收录 | 本地 `runtime/dp-demo.zip` |
+| `make build` | 发布测试版，收录 `stable` 和 `beta`，保留源码 | 仅推送 Docker Hub 的 `dpanel/plugin:beta` |
+| `make build VERSION=1.0.0` | 发布正式版，只收录 `stable`，按需预构建 amd64/arm64 运行镜像 | 商店镜像推送至 Docker Hub 和阿里云，标签为 `1.0.0` 和 `latest` |
 
-需要分步操作时：
+打包和发布都读取当前工作区，包括未提交和未跟踪的文件。请先检出需要的子模块，检查打包目录中是否有私密或无关文件。两种操作都会校验清单、插件标识和版本、Compose 及本地构建路径。
 
-- `make prepare` 或 `make prepare VERSION=v1.2.3`：仅准备测试版或正式版，**不推送**。每次重新生成 `runtime/store/` 和镜像参数 `runtime/image-args`，可直接检查打包内容。只有 `runtime/store/` 会进入商店镜像。
-- `make prebuild NAME=dp-caddy-web`：不依赖 `prepare`，直接使用指定插件的源码，按[版本与重建](#版本与重建)规则决定是否**推送该插件的运行镜像**。手动指定插件不受发布渠道筛选，不发布商店镜像。
+所有包都排除 `.git`、`.DS_Store` 和 `node_modules`。单插件包和测试版商店另外排除插件根目录的 `build/`、`dist/`、`tests/` 和 `Makefile`。正式版商店应用 `ignore`，并排除各层 `dist`。`.env` 不会自动排除，分发前请检查其中是否含有私密配置。
 
-两种构建都排除 `.git`、`.DS_Store` 和 `node_modules`。测试版还排除每个插件根目录的 `build/`、`dist/`、`tests/` 和 `Makefile`；正式版额外排除各层 `dist`。构建在推送前校验声明、插件标识和版本、Compose 及本地构建路径，收录结果为空时报错。
+需要 GNU Make、Bash、Docker Compose（支持 `config --format json --no-path-resolution`）、Mike Farah yq v4、jq、rsync 和 realpath。生成工作区修订号需要 uuidgen，单插件打包需要 zip。发布镜像使用当前 Docker context、Buildx builder 和登录凭据；预构建还需要 skopeo 和双架构构建能力。
 
-构建需要 GNU Make、Bash、Docker Buildx、Docker Compose（支持 `config --format json --no-path-resolution`）、Mike Farah yq v4、jq、rsync 和 realpath。生成工作区修订号需要 uuidgen；预构建还需要 skopeo 和双架构构建能力。使用当前 Docker context、builder 和登录凭据。
+### 单插件打包与手动安装
+
+`NAME` 填插件目录名，必须与该目录下 `manifest.yaml` 中的 `plugin.name` 一致。即使仓库根目录没有商店清单，也可以打包：
+
+```bash
+make package NAME=dp-demo
+```
+
+`make package` 只读取指定插件，不读取或生成商店清单，不构建或推送镜像，也不修改插件原文件。再次打包会替换同名 ZIP。以 `dp-demo` 为例：
+
+```text
+runtime/dp-demo.zip
+├── manifest.yaml          # 原始插件清单
+├── docker-compose.yaml
+├── .env
+├── logo.png
+├── README.md
+├── README_EN.md
+└── src/
+```
+
+手动打包时，进入插件目录，按上述排除规则选择目录内的文件和子目录进行压缩，保留内部相对路径和必要的隐藏文件。不要把外层 `dp-demo/` 一起压入 ZIP。打开 ZIP 就应看到插件的 `manifest.yaml` 和 `docker-compose.yaml`。
+
+手动运行时，将 ZIP 解压到单独的安装目录，在该目录下按插件 README 确认端口、挂载和环境变量，再用 Compose 构建并启动：
+
+```bash
+docker compose up -d --build
+```
+
+源码包不包含镜像，安装时可能需要联网获取基础镜像和构建依赖。直接用 Compose 启动不会将插件注册到面板。
 
 ### 发布清单与 ZIP
 
-`prepare` 在 `runtime/store/manifest.yaml` 生成发布清单。`apps` 仅包含本次发布的条目，补齐默认值，保留原渠道，不写入 `ignore`。测试版的 `prebuild` 一律为 `false`；正式版复用已有运行镜像时仍为 `true`。每个插件的清单和 Compose 文件原样保存在各自目录，不把应用声明合并进商店清单。
+`make build` 重新生成 `runtime/store/` 和镜像参数 `runtime/image-args`，再按[版本与重建](#版本与重建)规则处理运行镜像，最后将 `runtime/store/` 构建并推送为商店镜像。`VERSION` 支持 `1.2.3` 或 `v1.2.3`，镜像标签保留传入的写法。
+
+`runtime/store/manifest.yaml` 的 `apps` 仅包含本次发布的条目，补齐默认值，保留原渠道，不写入 `ignore`。测试版的 `prebuild` 一律为 `false`；正式版复用已有运行镜像时仍为 `true`。每个插件的清单和 Compose 文件原样保存在各自目录，不把应用声明合并进商店清单。
 
 例如使用当前收录配置和示例提交号构建 `v1.2.3`，正式商店的 `manifest.yaml` 如下：
 
@@ -78,7 +109,7 @@ apps:
 | `com.dpanel.version` | 必填 | 必填 | 展示版本，不参与更新比较 |
 | `com.dpanel.release` | 必填 | 必填 | 发布修订标识，用于判断内容是否变化 |
 | `com.dpanel.image.createdAt` | 不写入 | 必填 | 本次镜像打包时间，使用 UTC RFC 3339，例如 `2026-11-06T08:30:00Z` |
-| `com.dpanel.store.root` | 不写入 | 商店源必填 | 镜像内的文件提取目录，解压时剥离此前缀 |
+| `com.dpanel.store.root` | 不写入 | 商店源必填 | 商店源在镜像内的根目录，DPanel 插件商店镜像固定为 `/` |
 | `com.dpanel.store.source` | 不写入 | 商店源必填 | 内容来源仓库地址，不包含凭据、分支片段、末尾斜线或 `.git` 后缀 |
 | `com.dpanel.plugin.<插件名>.version` | 不写入 | 插件商店镜像 | 对应清单的 `plugin.version`；正式发布比较上一版商店的该字段，决定是否重建插件运行镜像 |
 | `com.dpanel.store.commit` | 不写入 | Git 快照必填，工作区构建不写入 | 实际打包的完整 commit ID，不使用短 commit 或打包工具仓库的 commit |
@@ -102,23 +133,17 @@ apps:
 
 ### 商店源目录
 
-`store.root` 使用规范化的 POSIX 绝对目录路径，`/` 表示镜像根目录。消费者只提取该目录下的内容，并剥离整个目录前缀；不自动猜测第一层目录。例如：
+DPanel 插件商店镜像的 `com.dpanel.store.root` 固定为 `/`。商店清单直接放在镜像根目录（`/manifest.yaml`），每个插件占一个一级目录。如果该标签缺失或值不是 `/`，镜像将无法通过服务端的同步校验。
 
-```text
-com.dpanel.store.root=/payload
-镜像内：/payload/apps/demo/docker-compose.yml
-解压后：<目标目录>/apps/demo/docker-compose.yml
-```
-
-root 必须存在且为实际目录，不能通过符号链接跳转；拒绝包含 `..`、反斜杠等非法路径及越出提取边界的归档条目或链接。root 外的内容不写入目标目录。该字段表示最终镜像内的位置，不是宿主机路径；若构建时选择 Git 仓库子目录，应以最终镜像布局填写。
+归档条目和链接不得越出提取目录，路径中不得包含 `..` 或反斜杠。
 
 ### 接入与兼容
 
-以上是发布者与消费者的协议约定，不表示所有消费端已经实现版本检测和 root 剥离。旧插件消费者仍依赖 `com.dpanel.plugin.source` 与 `com.dpanel.plugin.root` 时，发布者暂时保留与 `store.source/root` 同值的旧 label；这些字段仅用于迁移兼容，待消费端完成切换并验证后移除，不放入 annotation。旧消费者只支持 `root=/` 时，不能宣称其支持其他目录。
+为兼容旧版面板，插件商店镜像暂时保留 `com.dpanel.plugin.source` 和 `com.dpanel.plugin.root` 两个 label，分别与 `com.dpanel.store.source` 和 `com.dpanel.store.root` 同值，不写入 annotation。待旧版消费者完成切换并验证后再移除。
 
 ## 插件 manifest.yaml
 
-插件清单只描述 `plugin`、`view` 和 `form`。不再声明顶层协议版本、`plugin.online`、`plugin.bootstrap` 或 `plugin.package`。收录、启动和打包策略统一在[商店清单](#商店清单)中维护。
+插件清单只描述 `plugin`、`view` 和 `form`。不再声明顶层协议版本、`plugin.online`、`plugin.bootstrap` 或 `plugin.package`。商店的收录、启动和发布策略统一在[商店清单](#商店清单)中维护。
 
 ### 选择运行镜像的交付方式
 
@@ -185,9 +210,3 @@ view:
 `description` 和 `readme` 的语言由清单键决定，而不是文件名。例如 `readme.en: "markdown-file://docs/guide.md"` 声明的是英文说明。面板应按当前语言展示；对应语言未声明时，不用其他语言补齐。
 
 远程说明应在打开详情时加载，失败时提示错误，不影响列表。展示 Markdown 时须清理不安全的 HTML；正文中的相对图片和附件链接不会自动映射到插件目录，需要时请使用可访问的完整 URL。
-
-### 接入状态
-
-截至 2026-12-07，本地服务端已按清单读取展示资料。列表返回纯文本简介和已声明的说明语言（`readmeLangList`），不返回说明正文。普通图标返回地址，内嵌图标用 `logoResource` 标记；面板可通过资源接口按需读取内嵌图标或指定语言的说明。本地说明和直接填写的说明返回正文，远程说明返回 URL。
-
-本地前端详情页仍从列表读取旧的 `contents` / `content` 字段，尚未接入按需读取，也未完成浏览器联调。`tags`、`website`、`github` 和 `document` 可以在清单中声明，但当前插件索引尚未读取它们。

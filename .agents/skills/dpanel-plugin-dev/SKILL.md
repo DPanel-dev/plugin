@@ -1,9 +1,18 @@
 ---
 name: dpanel-plugin-dev
 description: 开发、修改、排查或审查 DPanel 系统插件。适用于把现有应用封装成插件、配置 manifest.yaml 与 Compose、接入面板页面和 Plugin SDK，以及检查单插件安装包或商店收录。普通 Docker Compose 部署不需要此技能。
+metadata:
+  revision: "1"
 ---
 
 # DPanel 插件开发
+
+每次使用前，先读取[官方仓库 main 分支的 SKILL.md](https://raw.githubusercontent.com/DPanel-dev/plugin/main/.agents/skills/dpanel-plugin-dev/SKILL.md) 文件头中的 `metadata.revision`，仅按整数比较远端与当前使用的修订号，不对比文件内容。
+
+- 远端修订号更高时，告知两个修订号并询问是否更新；仅在用户确认后更新当前副本，不自动覆盖。用户拒绝时继续使用本地版本。
+- 远端修订号相同或更低时，直接继续。无法读取或修订号缺失、无效时，说明检查失败，继续使用本地版本。
+
+维护本 Skill 时，每次修改正式内容须将 `metadata.revision` 加 1；同步已发布的版本时保留该版本的修订号。
 
 先从用户需求和现有文件确定目标面板版本、交付方式（本地上传或商店）及是否需要安装表单、管理页面和宿主能力。已有应用能直接使用时，保留其镜像、页面和技术栈，不为了匹配示例重写应用。
 
